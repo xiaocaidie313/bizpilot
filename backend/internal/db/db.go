@@ -2,54 +2,74 @@ package db
 
 import (
 	"fmt"
-	"log"
+	"net"
+	"net/url"
+	"time"
 
+	"bizpilot/internal/config"
 	"bizpilot/internal/types"
 
+	mysqldriver "github.com/go-sql-driver/mysql"
+	"gorm.io/driver/mysql"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 )
 
-type DatabaseDriver string
-
-const (
-	DatabaseDriverPostgres DatabaseDriver = "postgres"
-	DatabaseDriverMySQL    DatabaseDriver = "mysql"
-)
-
-type dbConfig struct {
-	Host     string
-	Port     int
-	Username string
-	Password string
-	Database string
-	Driver   DatabaseDriver
-}
-
-func NewDB(config dbConfig) *gorm.DB {
-	dsn := fmt.Sprintf("host=%s port=%d user=%s password=%s dbname=%s sslmode=disable", config.Host, config.Port, config.Username, config.Password, config.Database)
-	db, err := gorm.Open(postgres.Open(dsn), &gorm.Config{})
+// 连接数据库----配置错误由数据库驱动返回
+func NewDB(cfg config.DatabaseConfig) (*gorm.DB, error) {
+	driver, err := dbDriver(cfg)
 	if err != nil {
-		log.Fatalf("Failed to connect to database: %v", err)
+		return nil, err
 	}
-	return db
+	return gorm.Open(driver, &gorm.Config{})
 }
 
-func dbDSN(config dbConfig) string {
-	switch config.Driver {
-	case "postgres":
-		return fmt.Sprintf("host=%s port=%d user=%s password=%s dbname=%s sslmode=disable", config.Host, config.Port, config.Username, config.Password, config.Database)
-	case "mysql":
-		return fmt.Sprintf("%s:%s@tcp(%s:%d)/%s?charset=utf8mb4&parseTime=True&loc=Local", config.Username, config.Password, config.Host, config.Port, config.Database)
+// 数据库驱动----连接串和驱动在这里一起选择
+func dbDriver(cfg config.DatabaseConfig) (gorm.Dialector, error) {
+	address := net.JoinHostPort(cfg.Host, cfg.Port)
+	switch cfg.Driver {
+	case config.DatabaseDriverPostgres:
+		// 使用 URL 编码----密码可以包含空格和特殊字符
+		dsn := url.URL{
+			Scheme: "postgres",
+			User:   url.UserPassword(cfg.Username, cfg.Password),
+			Host:   address,
+			Path:   "/" + cfg.Database,
+		}
+		query := url.Values{}
+		query.Set("sslmode", cfg.SSLMode)
+		query.Set("connect_timeout", "5")
+		dsn.RawQuery = query.Encode()
+		return postgres.Open(dsn.String()), nil
+	case config.DatabaseDriverMySQL:
+		dsn := mysqldriver.NewConfig()
+		dsn.User = cfg.Username
+		dsn.Passwd = cfg.Password
+		dsn.Net = "tcp"
+		dsn.Addr = address
+		dsn.DBName = cfg.Database
+		dsn.ParseTime = true
+		dsn.Loc = time.UTC
+		dsn.Timeout = 5 * time.Second
+		dsn.Params = map[string]string{"charset": "utf8mb4"}
+		return mysql.Open(dsn.FormatDSN()), nil
 	default:
-		log.Fatalf("Unsupported database driver: %s", config.Driver)
+		return nil, fmt.Errorf("不支持的数据库类型: %s", cfg.Driver)
 	}
-	return ""
 }
 
-func AutoMigrate(db *gorm.DB) {
-	err := db.AutoMigrate(&types.User{})
-	if err != nil {
-		log.Fatalf("Failed to auto migrate: %v", err)
+// 自动建表----购买历史和偏好使用查询结果，不重复建表
+func AutoMigrate(database *gorm.DB) error {
+	if err := database.AutoMigrate(
+		&types.Owner{},
+		&types.Shop{},
+		&types.Product{},
+		&types.Customer{},
+		&types.Order{},
+		&types.OrderItem{},
+		&types.Review{},
+	); err != nil {
+		return fmt.Errorf("自动建表失败: %w", err)
 	}
+	return nil
 }
