@@ -1,12 +1,14 @@
 package main
 
 import (
-	"fmt"
-	"log"
-
 	"bizpilot/internal/config"
 	"bizpilot/internal/db"
 	"bizpilot/internal/http"
+	"context"
+	"fmt"
+	"log"
+
+	"github.com/joho/godotenv"
 )
 
 func main() {
@@ -17,6 +19,10 @@ func main() {
 
 // 启动入口----配置 数据库 建表 路由
 func run() error {
+
+	if err := godotenv.Load(); err != nil {
+		log.Printf("加载 .env 文件失败: %v", err)
+	}
 	cfg := config.Load()
 
 	database, err := db.NewDB(cfg.Database)
@@ -33,6 +39,12 @@ func run() error {
 	if err := db.AutoMigrate(database); err != nil {
 		return err
 	}
+	if err := db.Seed(database); err != nil {
+		return fmt.Errorf("准备测试店铺失败: %w", err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go http.RunDataTasks(ctx, database)
 
 	router := http.SetupRouter(database)
 	if err := router.Run(cfg.HTTPAddr); err != nil {
