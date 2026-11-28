@@ -68,6 +68,12 @@ func AutoMigrate(database *gorm.DB) error {
 		&types.Order{},
 		&types.OrderItem{},
 		&types.Review{},
+		&types.InventoryAdjustment{},
+		&types.Refund{},
+		&types.IdempotencyRecord{},
+		&types.DataTask{},
+		&types.ImportError{},
+		&types.ImportReceipt{},
 	); err != nil {
 		return fmt.Errorf("自动建表失败: %w", err)
 	}
