@@ -1,35 +1,30 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
-import type { ModuleId } from '@/config/navigation'
 
-export const CHAT_MIN_WIDTH = 320
-export const CHAT_DEFAULT_WIDTH = 380
-export const CONTENT_MIN_WIDTH = 420
+export const CHAT_MIN_WIDTH = 320 //聊天窗口最小宽度
+export const CHAT_DEFAULT_WIDTH = 380 //聊天窗口默认宽度
+export const CONTENT_MIN_WIDTH = 420 //中间内容最小宽度
 
 interface WorkspaceState {
-  activeModule: ModuleId
-  sidebarCollapsed: boolean
-  chatOpen: boolean
-  chatWidth: number
-  chatDraft: string
-  setActiveModule: (module: ModuleId) => void
-  toggleSidebar: () => void
-  setChatOpen: (open: boolean) => void
-  setChatWidth: (width: number) => void
+  sidebarCollapsed: boolean //侧边栏是否折叠
+  chatOpen: boolean //聊天窗口是否打开
+  chatWidth: number //聊天窗口宽度
+  chatDraft: string //聊天窗口草稿
+  toggleSidebar: () => void //切换侧边栏折叠状态
+  setChatOpen: (open: boolean) => void //设置聊天窗口打开状态
+  setChatWidth: (width: number) => void //设置聊天窗口宽度
   setChatDraft: (draft: string) => void
-  resetLayout: () => void
+  resetLayout: () => void //重置布局
 }
 
 export const useWorkspaceStore = create<WorkspaceState>()(
   persist(
     (set) => ({
-      activeModule: 'overview',
       sidebarCollapsed: false,
       // Every fresh visit starts with chat closed; only layout preferences persist.
       chatOpen: false,
       chatWidth: CHAT_DEFAULT_WIDTH,
       chatDraft: '',
-      setActiveModule: (activeModule) => set({ activeModule }),
       toggleSidebar: () => set((state) => ({ sidebarCollapsed: !state.sidebarCollapsed })),
       setChatOpen: (chatOpen) => set({ chatOpen }),
       setChatWidth: (width) => set({ chatWidth: Math.max(CHAT_MIN_WIDTH, Math.round(width)) }),

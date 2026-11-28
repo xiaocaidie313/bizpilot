@@ -1,0 +1,45 @@
+import { Navigate, Route, Routes } from 'react-router'
+import { AppShell } from '@/components/layout/app-shell'
+import { getBusinessModule, navigation } from '@/config/navigation'
+import { Dashboard } from '@/features/overview/dashboard'
+import { ProductsPage } from '@/features/products/products-page'
+import { CustomersPage } from '@/features/customers/customers-page'
+import { OrdersPage } from '@/features/orders/orders-page'
+import { ReviewsPage } from '@/features/reviews/reviews-page'
+import { DataPage } from '@/features/data/data-page'
+import { SettingsPage } from '@/features/settings/settings-page'
+import { NotFoundPage } from '@/features/workspace/not-found-page'
+
+export function AppRoutes() {
+  return (
+    <Routes>
+      <Route element={<AppShell />}>
+        <Route index element={<Navigate to={getBusinessModule('overview').path} replace />} />
+        {navigation.map((module) => (
+          <Route
+            key={module.id}
+            path={module.path}
+            element={
+              module.id === 'overview' || module.id === 'sales' ? (
+                <Dashboard key={module.id} salesOnly={module.id === 'sales'} />
+              ) : module.id === 'products' ? (
+                <ProductsPage />
+              ) : module.id === 'customers' ? (
+                <CustomersPage />
+              ) : module.id === 'orders' ? (
+                <OrdersPage />
+              ) : module.id === 'reviews' ? (
+                <ReviewsPage />
+              ) : module.id === 'data' ? (
+                <DataPage />
+              ) : (
+                <SettingsPage />
+              )
+            }
+          />
+        ))}
+        <Route path="*" element={<NotFoundPage />} />
+      </Route>
+    </Routes>
+  )
+}

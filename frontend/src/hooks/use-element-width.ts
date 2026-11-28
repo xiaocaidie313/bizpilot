@@ -7,6 +7,7 @@ export function useElementWidth<T extends HTMLElement>() {
   useEffect(() => {
     const node = ref.current
     if (!node) return
+    // 监听元素宽度变化 ---发生变换对当前的宽度直接取整
     const observer = new ResizeObserver(([entry]) => setWidth(Math.round(entry.contentRect.width)))
     observer.observe(node)
     return () => observer.disconnect()

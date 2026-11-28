@@ -10,14 +10,14 @@ import {
   X,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { getModule } from '@/config/navigation'
+import { useBusinessModule } from '@/hooks/use-business-module'
 import { CHAT_DEFAULT_WIDTH, CHAT_MIN_WIDTH, useWorkspaceStore } from '@/stores/workspace-store'
 
 interface ChatPanelProps {
   open: boolean
   width: number
   maxWidth: number
-  compact: boolean
+  compact: boolean //是否为紧凑型布局
   onResizeStart: () => void
   onResizeEnd: () => void
 }
@@ -30,7 +30,7 @@ export function ChatPanel({
   onResizeStart,
   onResizeEnd,
 }: ChatPanelProps) {
-  const activeModule = useWorkspaceStore((s) => s.activeModule)
+  const module = useBusinessModule()
   const draft = useWorkspaceStore((s) => s.chatDraft)
   const setDraft = useWorkspaceStore((s) => s.setChatDraft)
   const setWidth = useWorkspaceStore((s) => s.setChatWidth)
@@ -38,7 +38,6 @@ export function ChatPanel({
   const inputRef = useRef<HTMLTextAreaElement>(null)
   const dragging = useRef(false)
   const initial = useRef({ x: 0, width: 0 })
-  const module = getModule(activeModule)
 
   useEffect(() => {
     if (!open) return
@@ -131,7 +130,7 @@ export function ChatPanel({
           <span className="chat-header-icon">
             <Sparkles size={17} />
           </span>
-          <strong>经营助手</strong>
+          <strong>经营助手@@</strong>
           <span className="connection-badge">未连接</span>
         </div>
         <div>
@@ -158,7 +157,7 @@ export function ChatPanel({
       </header>
       <div className="chat-context">
         <span className="context-dot" />
-        当前上下文<span>{module.label}</span>
+        当前上下文<span>{module?.label ?? '工作空间'}</span>
       </div>
       <div className="chat-body">
         <div className="chat-welcome">

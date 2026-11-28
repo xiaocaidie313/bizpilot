@@ -2,7 +2,7 @@ import { Check, Columns3, Database, LayoutTemplate, PanelRightOpen, RotateCcw } 
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { getModule } from '@/config/navigation'
+import { getBusinessModule } from '@/config/navigation'
 import type { ModuleId } from '@/config/navigation'
 import { CHAT_DEFAULT_WIDTH, useWorkspaceStore } from '@/stores/workspace-store'
 
@@ -13,8 +13,14 @@ const moduleSections: Partial<Record<ModuleId, string[]>> = {
   data: ['数据来源', '导入记录', '数据预览'],
 }
 
-export function ModulePage({ moduleId }: { moduleId: ModuleId }) {
-  const module = getModule(moduleId)
+export function ModulePage({
+  moduleId,
+  embedded = false,
+}: {
+  moduleId: ModuleId
+  embedded?: boolean
+}) {
+  const module = getBusinessModule(moduleId)
   const sidebarCollapsed = useWorkspaceStore((s) => s.sidebarCollapsed)
   const chatWidth = useWorkspaceStore((s) => s.chatWidth)
   const resetLayout = useWorkspaceStore((s) => s.resetLayout)
@@ -23,20 +29,22 @@ export function ModulePage({ moduleId }: { moduleId: ModuleId }) {
   const setChatWidth = useWorkspaceStore((s) => s.setChatWidth)
 
   return (
-    <div className="page-content module-page">
-      <div className="page-heading">
-        <div>
-          <div className="page-kicker">YOUR BUSINESS WORKSPACE</div>
-          <h1>
-            {module.label}
-            <span className="heading-dot" />
-          </h1>
-          <p>{module.description}</p>
+    <div className={embedded ? 'layout-settings-embedded' : 'page-content module-page'}>
+      {!embedded && (
+        <div className="page-heading">
+          <div>
+            <div className="page-kicker">YOUR BUSINESS WORKSPACE</div>
+            <h1>
+              {module.label}
+              <span className="heading-dot" />
+            </h1>
+            <p>{module.description}</p>
+          </div>
+          <Badge variant="outline" className="sample-badge">
+            {moduleId === 'settings' ? '布局偏好' : '页面预留'}
+          </Badge>
         </div>
-        <Badge variant="outline" className="sample-badge">
-          {moduleId === 'settings' ? '布局偏好' : '页面预留'}
-        </Badge>
-      </div>
+      )}
       {moduleId === 'settings' ? (
         <Card className="settings-card">
           <CardHeader>

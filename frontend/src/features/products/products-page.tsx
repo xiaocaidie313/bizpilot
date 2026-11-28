@@ -1,0 +1,527 @@
+import { useCallback, useMemo, useState } from 'react'
+import type { FormEvent } from 'react'
+import { Plus, RefreshCw } from 'lucide-react'
+import { api } from '@/api/business'
+import type { Adjustment, Product, ProductInput, Query } from '@/api/types'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Textarea } from '@/components/ui/textarea'
+import {
+  BusinessCard,
+  ConfirmDelete,
+  DataTable,
+  ErrorNotice,
+  formStrings,
+  Modal,
+  PageHeader,
+  Pager,
+  ResourceView,
+  SubmitButton,
+  useListParams,
+} from '@/components/business/common'
+import { useApiMutation, useApiResource, useIdempotencyKey } from '@/hooks/use-api-resource'
+import { useConnectionStore } from '@/stores/connection-store'
+import { dateTime, money, positiveId, toCents } from '@/lib/format'
+
+export function ProductsPage() {
+  const shop = useConnectionStore((s) => s.shopId)
+  const { params, page, pageSize, update } = useListParams()
+  const [editing, setEditing] = useState<Product | 'new' | null>(null)
+  const [detail, setDetail] = useState<number | null>(null)
+  const [adjusting, setAdjusting] = useState<Product | null>(null)
+  const [validation, setValidation] = useState<unknown>()
+  const query = useMemo(
+    () => ({
+      page,
+      page_size: pageSize,
+      keyword: params.get('keyword'),
+      min_price: params.get('min_price'),
+      max_price: params.get('max_price'),
+      stock_lte: params.get('stock_lte'),
+      sort: params.get('sort') || 'id',
+      order: params.get('order') || 'desc',
+    }),
+    [params, page, pageSize],
+  )
+  const products = useApiResource(
+    useCallback((signal: AbortSignal) => api.products(shop, query, signal), [shop, query]),
+  )
+  const filters = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    setValidation(undefined)
+    try {
+      const data = formStrings(event)
+      const min = data.min_price ? toCents(data.min_price) : undefined
+      const max = data.max_price ? toCents(data.max_price) : undefined
+      if (min !== undefined && max !== undefined && min > max)
+        throw new Error('最低价格不能高于最高价格。')
+      update({
+        keyword: data.keyword.trim(),
+        min_price: min,
+        max_price: max,
+        stock_lte: data.stock_lte,
+        sort: data.sort,
+        order: data.order,
+      })
+    } catch (error) {
+      setValidation(error)
+    }
+  }
+  return (
+    <div className="page-content business-page">
+      <PageHeader title="商品与库存" description="查询商品、维护价格，并记录每一次库存调整。">
+        <Button variant="outline" onClick={products.reload}>
+          <RefreshCw />
+          刷新
+        </Button>
+        <Button onClick={() => setEditing('new')}>
+          <Plus />
+          新增商品
+        </Button>
+      </PageHeader>
+      <div className="business-tabs">
+        <button
+          type="button"
+          aria-pressed={params.get('view') !== 'inventory'}
+          onClick={() => update({ view: undefined })}
+        >
+          商品列表
+        </button>
+        <button
+          type="button"
+          aria-pressed={params.get('view') === 'inventory'}
+          onClick={() => update({ view: 'inventory' })}
+        >
+          库存记录
+        </button>
+      </div>
+      {params.get('view') === 'inventory' ? (
+        <InventoryHistory />
+      ) : (
+        <>
+          <BusinessCard>
+            <form className="filter-form" key={params.toString()} onSubmit={filters}>
+              <label>
+                关键词
+                <Input
+                  name="keyword"
+                  placeholder="商品名称"
+                  defaultValue={params.get('keyword') ?? ''}
+                />
+              </label>
+              <label>
+                最低价格（元）
+                <Input
+                  name="min_price"
+                  inputMode="decimal"
+                  defaultValue={
+                    params.has('min_price') ? String(Number(params.get('min_price')) / 100) : ''
+                  }
+                />
+              </label>
+              <label>
+                最高价格（元）
+                <Input
+                  name="max_price"
+                  inputMode="decimal"
+                  defaultValue={
+                    params.has('max_price') ? String(Number(params.get('max_price')) / 100) : ''
+                  }
+                />
+              </label>
+              <label>
+                库存不高于
+                <Input
+                  name="stock_lte"
+                  type="number"
+                  min="0"
+                  step="1"
+                  defaultValue={params.get('stock_lte') ?? ''}
+                />
+              </label>
+              <label>
+                排序
+                <select name="sort" defaultValue={query.sort}>
+                  <option value="id">商品编号</option>
+                  <option value="price">价格</option>
+                  <option value="stock">库存</option>
+                  <option value="created_at">创建时间</option>
+                </select>
+              </label>
+              <label>
+                顺序
+                <select name="order" defaultValue={query.order}>
+                  <option value="desc">降序</option>
+                  <option value="asc">升序</option>
+                </select>
+              </label>
+              <Button type="submit">查询</Button>
+              <Button
+                variant="ghost"
+                onClick={() =>
+                  update({
+                    keyword: undefined,
+                    min_price: undefined,
+                    max_price: undefined,
+                    stock_lte: undefined,
+                    sort: undefined,
+                    order: undefined,
+                  })
+                }
+              >
+                重置
+              </Button>
+            </form>
+            <ErrorNotice error={validation} />
+          </BusinessCard>
+          <BusinessCard>
+            <ResourceView resource={products}>
+              {(result) => (
+                <>
+                  <DataTable
+                    rows={result.data}
+                    rowKey={(p) => p.id}
+                    columns={[
+                      { key: 'id', label: '编号', render: (p) => `#${p.id}` },
+                      {
+                        key: 'title',
+                        label: '商品名称',
+                        render: (p) => (
+                          <button className="text-link" onClick={() => setDetail(p.id)}>
+                            {p.title || '未提供名称'}
+                          </button>
+                        ),
+                      },
+                      { key: 'price', label: '售价', render: (p) => money(p.price) },
+                      {
+                        key: 'stock',
+                        label: '库存',
+                        render: (p) => (
+                          <span className={p.stock <= 10 ? 'warning-text' : ''}>
+                            {p.stock ?? '—'}
+                          </span>
+                        ),
+                      },
+                      { key: 'created', label: '创建时间', render: (p) => dateTime(p.created_at) },
+                      {
+                        key: 'actions',
+                        label: '操作',
+                        render: (p) => (
+                          <div className="row-actions">
+                            <Button variant="ghost" onClick={() => setEditing(p)}>
+                              编辑
+                            </Button>
+                            <Button variant="ghost" onClick={() => setAdjusting(p)}>
+                              调整库存
+                            </Button>
+                            <ConfirmDelete
+                              label="商品"
+                              action={() => api.deleteProduct(shop, p.id)}
+                            />
+                          </div>
+                        ),
+                      },
+                    ]}
+                  />
+                  <Pager pagination={result.pagination} onPage={(page) => update({ page })} />
+                </>
+              )}
+            </ResourceView>
+          </BusinessCard>
+        </>
+      )}
+      {editing && (
+        <Modal
+          open
+          title={editing === 'new' ? '新增商品' : '编辑商品'}
+          onClose={() => setEditing(null)}
+        >
+          <ProductForm
+            product={editing === 'new' ? undefined : editing}
+            onDone={() => setEditing(null)}
+          />
+        </Modal>
+      )}
+      {detail !== null && (
+        <Modal open title="商品详情" onClose={() => setDetail(null)}>
+          <ProductDetail id={detail} />
+        </Modal>
+      )}
+      {adjusting && (
+        <Modal open title={`调整库存 · ${adjusting.title}`} onClose={() => setAdjusting(null)}>
+          <AdjustmentForm product={adjusting} onDone={() => setAdjusting(null)} />
+        </Modal>
+      )}
+    </div>
+  )
+}
+
+function ProductForm({ product, onDone }: { product?: Product; onDone: () => void }) {
+  const shop = useConnectionStore((s) => s.shopId)
+  const mutation = useApiMutation()
+  const [validation, setValidation] = useState<unknown>()
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    setValidation(undefined)
+    try {
+      const values = formStrings(event)
+      const body: ProductInput = {
+        title: values.title.trim(),
+        description: values.description.trim(),
+        price: toCents(values.price),
+        stock: product ? product.stock : Number(values.stock),
+      }
+      if (!body.title) throw new Error('请填写商品名称。')
+      if (!product && (!Number.isSafeInteger(body.stock) || body.stock < 0))
+        throw new Error('初始库存必须是非负整数。')
+      const patch = { title: body.title, description: body.description, price: body.price }
+      const result = await mutation.run(() =>
+        product ? api.updateProduct(shop, product.id, patch) : api.createProduct(shop, body),
+      )
+      if (result.ok) onDone()
+    } catch (error) {
+      setValidation(error)
+    }
+  }
+  return (
+    <form className="business-form" onSubmit={submit}>
+      <label>
+        商品名称
+        <Input name="title" required maxLength={200} defaultValue={product?.title ?? ''} />
+      </label>
+      <label>
+        商品描述
+        <Textarea name="description" defaultValue={product?.description ?? ''} />
+      </label>
+      <div className="form-grid">
+        <label>
+          售价（元）
+          <Input
+            name="price"
+            required
+            inputMode="decimal"
+            placeholder="例如 29.90"
+            defaultValue={product ? (product.price / 100).toFixed(2) : ''}
+          />
+        </label>
+        {!product && (
+          <label>
+            初始库存
+            <Input name="stock" type="number" required min="0" step="1" defaultValue="0" />
+          </label>
+        )}
+      </div>
+      {product && <p className="form-hint">库存请通过「调整库存」登记补货、盘点或损耗。</p>}
+      <ErrorNotice error={validation || mutation.error} />
+      <div className="form-actions">
+        <SubmitButton pending={mutation.pending} />
+      </div>
+    </form>
+  )
+}
+function ProductDetail({ id }: { id: number }) {
+  const shop = useConnectionStore((s) => s.shopId)
+  const product = useApiResource(
+    useCallback((signal: AbortSignal) => api.product(shop, id, signal), [shop, id]),
+  )
+  return (
+    <ResourceView resource={product}>
+      {(p) => (
+        <dl className="detail-grid">
+          <dt>商品编号</dt>
+          <dd>#{p.id}</dd>
+          <dt>商品名称</dt>
+          <dd>{p.title}</dd>
+          <dt>售价</dt>
+          <dd>{money(p.price)}</dd>
+          <dt>库存</dt>
+          <dd>{p.stock ?? '—'}</dd>
+          <dt>描述</dt>
+          <dd>{p.description || '—'}</dd>
+          <dt>创建时间</dt>
+          <dd>{dateTime(p.created_at)}</dd>
+        </dl>
+      )}
+    </ResourceView>
+  )
+}
+function AdjustmentForm({ product, onDone }: { product: Product; onDone: () => void }) {
+  const shop = useConnectionStore((s) => s.shopId)
+  const mutation = useApiMutation()
+  const key = useIdempotencyKey()
+  const [validation, setValidation] = useState<unknown>()
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    setValidation(undefined)
+    try {
+      const values = formStrings(event)
+      const body = {
+        product_id: product.id,
+        quantity_delta: Number(values.quantity_delta),
+        reason: values.reason.trim(),
+        note: values.note.trim(),
+      }
+      if (!Number.isSafeInteger(body.quantity_delta) || body.quantity_delta === 0)
+        throw new Error('调整量必须为非零整数。')
+      if (!body.reason) throw new Error('请填写调整原因。')
+      const result = await mutation.run(() => api.adjust(shop, body, key(body)))
+      if (result.ok) {
+        key.reset()
+        onDone()
+      }
+    } catch (error) {
+      setValidation(error)
+    }
+  }
+  return (
+    <form className="business-form" onSubmit={submit}>
+      <p className="form-hint">当前库存：{product.stock ?? '—'}。正数表示增加，负数表示减少。</p>
+      <label>
+        调整数量
+        <Input name="quantity_delta" type="number" step="1" required />
+      </label>
+      <label>
+        调整原因
+        <select name="reason" required>
+          <option value="restock">补货</option>
+          <option value="stocktake">盘点</option>
+          <option value="damage">损耗</option>
+        </select>
+      </label>
+      <label>
+        备注
+        <Textarea name="note" />
+      </label>
+      <ErrorNotice error={validation || mutation.error} />
+      <div className="form-actions">
+        <SubmitButton pending={mutation.pending}>确认调整</SubmitButton>
+      </div>
+    </form>
+  )
+}
+function InventoryHistory() {
+  const shop = useConnectionStore((s) => s.shopId)
+  const { params, page, pageSize, update } = useListParams()
+  const [selected, setSelected] = useState<number | null>(null)
+  const [validation, setValidation] = useState<unknown>()
+  const query = useMemo<Query>(
+    () => ({
+      page,
+      page_size: pageSize,
+      product_id: params.get('product_id'),
+      reason: params.get('reason'),
+      start_at: params.get('start_at'),
+      end_at: params.get('end_at'),
+    }),
+    [params, page, pageSize],
+  )
+  const history = useApiResource(
+    useCallback((signal: AbortSignal) => api.adjustments(shop, query, signal), [shop, query]),
+  )
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    setValidation(undefined)
+    try {
+      const values = formStrings(event)
+      update({
+        product_id: values.product_id ? positiveId(values.product_id) : undefined,
+        reason: values.reason.trim(),
+      })
+    } catch (error) {
+      setValidation(error)
+    }
+  }
+  return (
+    <>
+      <BusinessCard>
+        <form className="filter-form" key={params.toString()} onSubmit={submit}>
+          <label>
+            商品编号
+            <Input
+              name="product_id"
+              type="number"
+              min="1"
+              step="1"
+              defaultValue={params.get('product_id') ?? ''}
+            />
+          </label>
+          <label>
+            调整原因
+            <Input name="reason" defaultValue={params.get('reason') ?? ''} />
+          </label>
+          <Button type="submit">查询记录</Button>
+          <Button variant="outline" onClick={history.reload}>
+            <RefreshCw />
+            刷新
+          </Button>
+        </form>
+        <ErrorNotice error={validation} />
+      </BusinessCard>
+      <BusinessCard>
+        <ResourceView resource={history}>
+          {(result) => (
+            <>
+              <DataTable<Adjustment>
+                rows={result.data}
+                rowKey={(a) => a.id}
+                columns={[
+                  {
+                    key: 'id',
+                    label: '记录编号',
+                    render: (a) => (
+                      <button className="text-link" onClick={() => setSelected(a.id)}>
+                        #{a.id}
+                      </button>
+                    ),
+                  },
+                  { key: 'product', label: '商品编号', render: (a) => `#${a.product_id}` },
+                  {
+                    key: 'delta',
+                    label: '调整量',
+                    render: (a) =>
+                      a.quantity_delta > 0 ? `+${a.quantity_delta}` : a.quantity_delta,
+                  },
+                  { key: 'reason', label: '原因', render: (a) => a.reason },
+                  { key: 'note', label: '备注', render: (a) => a.note || '—' },
+                  { key: 'date', label: '时间', render: (a) => dateTime(a.created_at) },
+                ]}
+              />
+              <Pager pagination={result.pagination} onPage={(page) => update({ page })} />
+            </>
+          )}
+        </ResourceView>
+      </BusinessCard>
+      {selected !== null && (
+        <Modal open title="库存调整详情" onClose={() => setSelected(null)}>
+          <AdjustmentDetail id={selected} />
+        </Modal>
+      )}
+    </>
+  )
+}
+function AdjustmentDetail({ id }: { id: number }) {
+  const shop = useConnectionStore((s) => s.shopId)
+  const resource = useApiResource(
+    useCallback((signal: AbortSignal) => api.adjustment(shop, id, signal), [shop, id]),
+  )
+  return (
+    <ResourceView resource={resource}>
+      {(a) => (
+        <dl className="detail-grid">
+          <dt>记录编号</dt>
+          <dd>#{a.id}</dd>
+          <dt>商品编号</dt>
+          <dd>#{a.product_id}</dd>
+          <dt>调整量</dt>
+          <dd>{a.quantity_delta}</dd>
+          <dt>原因</dt>
+          <dd>{a.reason}</dd>
+          <dt>备注</dt>
+          <dd>{a.note || '—'}</dd>
+          <dt>创建时间</dt>
+          <dd>{dateTime(a.created_at)}</dd>
+        </dl>
+      )}
+    </ResourceView>
+  )
+}

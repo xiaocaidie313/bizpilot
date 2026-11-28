@@ -1,31 +1,35 @@
 import { ChevronDown, Command, PanelLeftClose, PanelLeftOpen, Sparkles } from 'lucide-react'
+import { Link } from 'react-router'
 import { Button } from '@/components/ui/button'
-import { businessNavigation, workspaceNavigation } from '@/config/navigation'
+import { businessNavigation, getBusinessModule, workspaceNavigation } from '@/config/navigation'
+import { useBusinessModule } from '@/hooks/use-business-module'
 import { useWorkspaceStore } from '@/stores/workspace-store'
 import { cn } from '@/lib/utils'
+import { useWorkspaceData } from '@/components/business/workspace-data'
+import { useConnectionStore } from '@/stores/connection-store'
 
 export function Sidebar() {
-  const activeModule = useWorkspaceStore((s) => s.activeModule)
+  const { shop } = useWorkspaceData()
+  const shopId = useConnectionStore((s) => s.shopId)
+  const activeModule = useBusinessModule()
   const collapsed = useWorkspaceStore((s) => s.sidebarCollapsed)
-  const navigate = useWorkspaceStore((s) => s.setActiveModule)
   const toggle = useWorkspaceStore((s) => s.toggleSidebar)
   const openChat = useWorkspaceStore((s) => s.setChatOpen)
 
   const renderGroup = (items: typeof businessNavigation | typeof workspaceNavigation) =>
     items.map((item) => (
-      <button
+      <Link
         key={item.id}
-        type="button"
-        className={cn('nav-item', activeModule === item.id && 'is-active')}
+        to={item.path}
+        className={cn('nav-item', activeModule?.id === item.id && 'is-active')}
+        aria-current={activeModule?.id === item.id ? 'page' : undefined}
         aria-label={item.label}
-        aria-current={activeModule === item.id ? 'page' : undefined}
         title={item.label}
-        onClick={() => navigate(item.id)}
       >
         <item.icon size={19} strokeWidth={1.7} />
         <span className="sidebar-label">{item.label}</span>
-        {activeModule === item.id && <span className="nav-active-dot sidebar-label" />}
-      </button>
+        {activeModule?.id === item.id && <span className="nav-active-dot sidebar-label" />}
+      </Link>
     ))
 
   return (
@@ -38,19 +42,14 @@ export function Sidebar() {
           BizPilot<span>.</span>
         </span>
       </div>
-      <button
-        className="workspace-switch"
-        type="button"
-        title="工作区设置"
-        onClick={() => navigate('settings')}
-      >
+      <Link className="workspace-switch" to={getBusinessModule('settings').path} title="工作区设置">
         <span className="workspace-avatar">B</span>
         <span className="sidebar-label workspace-name">
-          <strong>我的经营空间</strong>
-          <small>个人工作区</small>
+          <strong>{shop.data?.name || `店铺 #${shopId}`}</strong>
+          <small>{shop.data?.type || '当前业务店铺'}</small>
         </span>
         <ChevronDown className="sidebar-label" size={15} />
-      </button>
+      </Link>
       <nav className="sidebar-navigation">
         <div className="nav-group-label sidebar-label">业务空间</div>
         {renderGroup(businessNavigation)}

@@ -1,17 +1,23 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Outlet, useLocation } from 'react-router'
 import { ChevronRight, CircleHelp, PanelRightClose, PanelRightOpen } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Sidebar } from './sidebar'
 import { ChatPanel } from './chat-panel'
-import { Dashboard } from '@/features/overview/dashboard'
-import { ModulePage } from '@/features/workspace/module-page'
-import { getModule } from '@/config/navigation'
+import { useBusinessModule } from '@/hooks/use-business-module'
 import { useElementWidth } from '@/hooks/use-element-width'
 import { CHAT_MIN_WIDTH, CONTENT_MIN_WIDTH, useWorkspaceStore } from '@/stores/workspace-store'
 import { cn } from '@/lib/utils'
+import { ConnectionStatus } from '@/components/business/workspace-data'
+import { useConnectionStore } from '@/stores/connection-store'
 
 export function AppShell() {
-  const activeModule = useWorkspaceStore((s) => s.activeModule)
+  const shopId = useConnectionStore((s) => s.shopId)
+  const { pathname } = useLocation()
+  const module = useBusinessModule()
+  const PageIcon = module?.icon ?? CircleHelp
+  const pageTitle = module?.label ?? '页面未找到'
+  const mainRef = useRef<HTMLElement>(null)
   const chatOpen = useWorkspaceStore((s) => s.chatOpen)
   const chatWidth = useWorkspaceStore((s) => s.chatWidth)
   const setChatOpen = useWorkspaceStore((s) => s.setChatOpen)
@@ -23,10 +29,19 @@ export function AppShell() {
   const compact = width > 0 && width < CONTENT_MIN_WIDTH + CHAT_MIN_WIDTH
   const maxChatWidth = Math.max(CHAT_MIN_WIDTH, width - CONTENT_MIN_WIDTH)
   const actualChatWidth = Math.min(chatWidth, maxChatWidth)
-  const module = getModule(activeModule)
+
+  useEffect(() => {
+    document.title = `${pageTitle} · BizPilot`
+    mainRef.current?.scrollTo({ top: 0 })
+  }, [pathname, pageTitle])
 
   useEffect(() => {
     const handler = (event: globalThis.KeyboardEvent) => {
+      if (
+        event.defaultPrevented ||
+        (event.target instanceof Element && event.target.closest('[role="dialog"]'))
+      )
+        return
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'j') {
         event.preventDefault()
         setChatOpen(!useWorkspaceStore.getState().chatOpen)
@@ -51,11 +66,11 @@ export function AppShell() {
           <div className="breadcrumbs">
             <span>工作空间</span>
             <ChevronRight size={14} />
-            <module.icon size={16} />
-            <strong>{module.label}</strong>
+            <PageIcon size={16} />
+            <strong>{pageTitle}</strong>
           </div>
           <div className="header-actions">
-            <span className="demo-badge">界面预览</span>
+            <ConnectionStatus />
             <Button
               variant="ghost"
               size="icon"
@@ -90,17 +105,14 @@ export function AppShell() {
         )}
         <div ref={ref} className={cn('content-split', compact && chatOpen && 'compact-chat-open')}>
           <main
+            ref={mainRef}
             id="main-content"
             className="main-content"
             tabIndex={-1}
             hidden={compact && chatOpen}
-            aria-label={module.label}
+            aria-label={pageTitle}
           >
-            {activeModule === 'overview' || activeModule === 'sales' ? (
-              <Dashboard key={activeModule} salesOnly={activeModule === 'sales'} />
-            ) : (
-              <ModulePage key={activeModule} moduleId={activeModule} />
-            )}
+            <Outlet key={shopId} />
           </main>
           <div
             className={cn('chat-slot', chatOpen && 'is-open')}
