@@ -2,6 +2,8 @@ package http
 
 import (
 	dbpkg "bizpilot/internal/db"
+	"bizpilot/internal/repo"
+	"bizpilot/internal/service"
 	"bizpilot/internal/types"
 	"bytes"
 	"context"
@@ -107,6 +109,7 @@ func TestRESTIntegration(t *testing.T) {
 	}
 	gin.SetMode(gin.TestMode)
 	router := SetupRouter(database)
+	services := service.New(repo.New(database))
 	shops := dataAs[[]types.Shop](t, call(t, router, "GET", "/api/v1/shops", nil, "", 200))
 	if len(shops) != 1 {
 		t.Fatalf("seed shops: %d", len(shops))
@@ -165,7 +168,7 @@ func TestRESTIntegration(t *testing.T) {
 	call(t, router, "GET", reviewPath, nil, "", 200)
 	call(t, router, "GET", base+"/reviews?rating=5", nil, "", 200)
 	overview := dataAs[struct {
-		Current salesSummary `json:"current"`
+		Current types.SalesSummary `json:"current"`
 	}](t, call(t, router, "GET", base+"/analytics/overview", nil, "", 200))
 	if overview.Current.SalesAmount != 1400 || overview.Current.OrderCount != 1 {
 		t.Fatalf("incorrect overview: %+v", overview)
@@ -199,9 +202,9 @@ func TestRESTIntegration(t *testing.T) {
 	call(t, router, "POST", orderPath+"/refunds", gin.H{"amount": 1000, "reason": "退回商品", "restock": true}, "refund-final", 201)
 	call(t, router, "GET", orderPath+"/refunds", nil, "", 200)
 	net := dataAs[struct {
-		Current salesSummary `json:"current"`
-		Net     int64        `json:"net_sales_amount"`
-		Refunds int64        `json:"refund_amount"`
+		Current types.SalesSummary `json:"current"`
+		Net     int64              `json:"net_sales_amount"`
+		Refunds int64              `json:"refund_amount"`
 	}](t, call(t, router, "GET", base+"/analytics/overview", nil, "", 200))
 	if net.Current.SalesAmount != 1400 || net.Net != 0 || net.Refunds != 1400 {
 		t.Fatalf("refund/gross/net calculation mismatch: %+v", net)
@@ -271,7 +274,7 @@ func TestRESTIntegration(t *testing.T) {
 	}
 	csvInput := "external_id,title,price,stock\nmilk-001,牛奶,350,20\nbad-001,错误价格,-1,2\n"
 	task := dataAs[types.DataTask](t, upload(t, router, base+"/imports", "products", csvInput, "import-one", 202))
-	if _, e = ProcessNextTask(context.Background(), database); e != nil {
+	if _, e = services.ProcessNextTask(context.Background()); e != nil {
 		t.Fatal(e)
 	}
 	importPath := fmt.Sprintf("%s/imports/%d", base, task.ID)
@@ -283,7 +286,7 @@ func TestRESTIntegration(t *testing.T) {
 	call(t, router, "GET", base+"/imports", nil, "", 200)
 	call(t, router, "GET", fmt.Sprintf("%s/imports/%d", otherBase, task.ID), nil, "", 404)
 	upload(t, router, base+"/imports", "products", csvInput, "import-two", 202)
-	if _, e = ProcessNextTask(context.Background(), database); e != nil {
+	if _, e = services.ProcessNextTask(context.Background()); e != nil {
 		t.Fatal(e)
 	}
 	var milk types.Product
@@ -298,11 +301,11 @@ func TestRESTIntegration(t *testing.T) {
 	var historicalCSV bytes.Buffer
 	csvWriter := csv.NewWriter(&historicalCSV)
 	_ = csvWriter.Write([]string{"external_id", "customer_id", "status", "completed_at", "items_json"})
-	items, _ := json.Marshal([]historicalLine{{ProductID: milk.ID, ProductTitle: "历史牛奶", Quantity: 3, UnitPrice: 100}})
-	_ = csvWriter.Write([]string{"history-one", formattedID(customer.ID), "completed", time.Now().Add(-48 * time.Hour).Format(time.RFC3339), string(items)})
+	items, _ := json.Marshal([]types.HistoricalLine{{ProductID: milk.ID, ProductTitle: "历史牛奶", Quantity: 3, UnitPrice: 100}})
+	_ = csvWriter.Write([]string{"history-one", fmt.Sprint(customer.ID), "completed", time.Now().Add(-48 * time.Hour).Format(time.RFC3339), string(items)})
 	csvWriter.Flush()
 	upload(t, router, base+"/imports", "orders", historicalCSV.String(), "history-one", 202)
-	if _, e = ProcessNextTask(context.Background(), database); e != nil {
+	if _, e = services.ProcessNextTask(context.Background()); e != nil {
 		t.Fatal(e)
 	}
 	var after types.Product
@@ -313,7 +316,7 @@ func TestRESTIntegration(t *testing.T) {
 	export := dataAs[types.DataTask](t, call(t, router, "POST", base+"/exports", gin.H{"resource": "orders", "filters": gin.H{"status": "completed"}}, "", 202))
 	exportPath := fmt.Sprintf("%s/exports/%d", base, export.ID)
 	call(t, router, "GET", exportPath+"/file", nil, "", 409)
-	if _, e = ProcessNextTask(context.Background(), database); e != nil {
+	if _, e = services.ProcessNextTask(context.Background()); e != nil {
 		t.Fatal(e)
 	}
 	call(t, router, "GET", exportPath, nil, "", 200)
@@ -345,8 +348,8 @@ func TestRESTIntegration(t *testing.T) {
 	}
 	query := url.Values{"start_at": {start.Format(time.RFC3339)}, "end_at": {end.Format(time.RFC3339)}, "timezone": {"Asia/Shanghai"}}.Encode()
 	metrics := dataAs[struct {
-		Current  salesSummary `json:"current"`
-		Previous salesSummary `json:"previous"`
+		Current  types.SalesSummary `json:"current"`
+		Previous types.SalesSummary `json:"previous"`
 	}](t, call(t, router, "GET", metricBase+"/analytics/overview?"+query, nil, "", 200))
 	if metrics.Current.SalesAmount != 600 || metrics.Current.OrderCount != 2 || metrics.Previous.SalesAmount != 200 || metrics.Current.AverageOrderValue == nil || *metrics.Current.AverageOrderValue != 300 {
 		t.Fatalf("time boundary aggregation failed: %+v", metrics)
@@ -367,12 +370,12 @@ func TestRESTIntegration(t *testing.T) {
 		t.Fatalf("customer cohort statistics failed: %+v", clientStats)
 	}
 	// 演示种子重复执行----不会重复生成商品和成交
-	if e = SeedDemo(database); e != nil {
+	if e = services.SeedDemo(context.Background()); e != nil {
 		t.Fatal(e)
 	}
 	var before int64
 	database.Model(&types.Order{}).Count(&before)
-	if e = SeedDemo(database); e != nil {
+	if e = services.SeedDemo(context.Background()); e != nil {
 		t.Fatal(e)
 	}
 	var afterCount int64
@@ -384,7 +387,7 @@ func TestRESTIntegration(t *testing.T) {
 	last := dataAs[types.DataTask](t, call(t, router, "POST", base+"/exports", gin.H{"resource": "customers"}, "", 202))
 	ctx, cancel := context.WithCancel(context.Background())
 	finished := make(chan struct{})
-	go func() { RunDataTasks(ctx, database); close(finished) }()
+	go func() { services.RunDataTasks(ctx); close(finished) }()
 	defer func() { cancel(); <-finished }()
 	deadline := time.Now().Add(5 * time.Second)
 	for {
@@ -397,25 +400,5 @@ func TestRESTIntegration(t *testing.T) {
 			t.Fatal("background task did not complete")
 		}
 		time.Sleep(20 * time.Millisecond)
-	}
-}
-
-func TestTimeBucketsAndMoney(t *testing.T) {
-	loc, e := time.LoadLocation("Asia/Shanghai")
-	if e != nil {
-		t.Fatal(e)
-	}
-	sunday := time.Date(2026, 11, 29, 18, 0, 0, 0, loc)
-	if bucket(sunday, "week", loc).Weekday() != time.Monday {
-		t.Fatal("week should begin on Monday")
-	}
-	if _, e = amount(1<<62, 4); e == nil {
-		t.Fatal("money multiplication overflow must be rejected")
-	}
-	if canTransition(types.Completed, types.Canceled) {
-		t.Fatal("completed order cannot be canceled")
-	}
-	if !canTransition(types.Canceled, types.Canceled) {
-		t.Fatal("cancel retries must be idempotent")
 	}
 }

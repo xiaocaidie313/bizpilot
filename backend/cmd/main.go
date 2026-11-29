@@ -4,6 +4,8 @@ import (
 	"bizpilot/internal/config"
 	"bizpilot/internal/db"
 	"bizpilot/internal/http"
+	"bizpilot/internal/repo"
+	"bizpilot/internal/service"
 	"context"
 	"fmt"
 	"log"
@@ -44,9 +46,10 @@ func run() error {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	go http.RunDataTasks(ctx, database)
+	services := service.New(repo.New(database))
+	go services.RunDataTasks(ctx)
 
-	router := http.SetupRouter(database)
+	router := http.NewRouter(services)
 	if err := router.Run(cfg.HTTPAddr); err != nil {
 		return fmt.Errorf("启动 HTTP 服务失败: %w", err)
 	}

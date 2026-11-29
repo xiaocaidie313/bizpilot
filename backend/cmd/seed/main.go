@@ -3,7 +3,9 @@ package main
 import (
 	"bizpilot/internal/config"
 	"bizpilot/internal/db"
-	api "bizpilot/internal/http"
+	"bizpilot/internal/repo"
+	"bizpilot/internal/service"
+	"context"
 	"github.com/joho/godotenv"
 	"log"
 )
@@ -27,7 +29,7 @@ func main() {
 	if e = db.Seed(database); e != nil {
 		log.Fatal(e)
 	}
-	if e = api.SeedDemo(database); e != nil {
+	if e = service.New(repo.New(database)).SeedDemo(context.Background()); e != nil {
 		log.Fatal(e)
 	}
 	log.Print("演示数据已准备：3 个商品、2 位客户、7 笔历史成交；重复运行不重复写入")
