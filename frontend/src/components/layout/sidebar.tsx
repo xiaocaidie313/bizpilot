@@ -5,7 +5,7 @@ import { businessNavigation, getBusinessModule, workspaceNavigation } from '@/co
 import { useBusinessModule } from '@/hooks/use-business-module'
 import { useWorkspaceStore } from '@/stores/workspace-store'
 import { cn } from '@/lib/utils'
-import { useWorkspaceData } from '@/components/business/workspace-data'
+import { useWorkspaceData } from '@/hooks/use-workspace-data'
 import { useConnectionStore } from '@/stores/connection-store'
 
 export function Sidebar() {

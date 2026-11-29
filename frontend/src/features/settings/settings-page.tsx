@@ -1,3 +1,4 @@
+import { formStrings } from '@/lib/business-helpers'
 import { useCallback, useState } from 'react'
 import type { FormEvent } from 'react'
 import { api } from '@/api/business'
@@ -9,14 +10,13 @@ import {
   BusinessCard,
   DataTable,
   ErrorNotice,
-  formStrings,
   Modal,
   PageHeader,
   Pager,
   ResourceView,
   SubmitButton,
 } from '@/components/business/common'
-import { useWorkspaceData } from '@/components/business/workspace-data'
+import { useWorkspaceData } from '@/hooks/use-workspace-data'
 import { useApiMutation, useApiResource } from '@/hooks/use-api-resource'
 import { useConnectionStore } from '@/stores/connection-store'
 import { positiveId } from '@/lib/format'

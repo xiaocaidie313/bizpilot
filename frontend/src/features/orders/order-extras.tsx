@@ -1,3 +1,4 @@
+import { formStrings } from '@/lib/business-helpers'
 import { useCallback, useState } from 'react'
 import type { FormEvent } from 'react'
 import { api } from '@/api/business'
@@ -8,7 +9,6 @@ import { Textarea } from '@/components/ui/textarea'
 import {
   DataTable,
   ErrorNotice,
-  formStrings,
   Pager,
   ResourceView,
   SubmitButton,
@@ -136,7 +136,7 @@ export function OrderRefunds({ order }: { order: Order }) {
       }
       if (body.amount <= 0 || body.amount > order.total_price)
         throw new Error('退款金额须大于零，且不能超过订单实付金额。')
-      const result = await mutation.run(() => api.createRefund(shop, order.id, body, key(body)))
+      const result = await mutation.run(() => api.createRefund(shop, order.id, body, key.get(body)))
       if (result.ok) {
         key.reset()
         setAdding(false)

@@ -1,3 +1,4 @@
+import { formStrings, useListParams } from '@/lib/business-helpers'
 import { useCallback, useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { api } from '@/api/business'
@@ -8,13 +9,12 @@ import {
   BusinessCard,
   DataTable,
   ErrorNotice,
-  formStrings,
   Modal,
   PageHeader,
   Pager,
   ResourceView,
   SubmitButton,
-  useListParams,
+
 } from '@/components/business/common'
 import { useApiMutation, useApiResource, useIdempotencyKey } from '@/hooks/use-api-resource'
 import { useConnectionStore } from '@/stores/connection-store'
@@ -66,7 +66,7 @@ function ImportWorkspace() {
         size: file.size,
         modified: file.lastModified,
       }
-      const result = await mutation.run(() => api.createImport(shop, body, key(fingerprint)))
+      const result = await mutation.run(() => api.createImport(shop, body, key.get(fingerprint)))
       if (result.ok && result.value?.id) {
         key.reset()
         setSelected(result.value.id)

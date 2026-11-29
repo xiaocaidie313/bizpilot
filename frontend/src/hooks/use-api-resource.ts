@@ -22,7 +22,6 @@ export function useApiResource<T>(load: (signal: AbortSignal) => Promise<T>): Re
   }>({ loader: load, stamp, loading: true })
   useEffect(() => {
     const controller = new AbortController()
-    setState({ loader: load, stamp, loading: true })
     load(controller.signal).then(
       (data) => {
         if (!controller.signal.aborted) setState({ loader: load, stamp, data, loading: false })
@@ -65,19 +64,16 @@ export function useApiMutation(invalidate = true) {
 }
 export function useIdempotencyKey() {
   const current = useRef<{ fingerprint: string; key: string } | null>(null)
-  return Object.assign(
-    (value: unknown) => {
-      const fingerprint = JSON.stringify(value)
-      if (current.current?.fingerprint !== fingerprint)
-        current.current = { fingerprint, key: createRequestKey() }
-      return current.current.key
-    },
-    {
-      reset: () => {
-        current.current = null
-      },
-    },
-  )
+  const keyFor = useCallback((value: unknown) => {
+    const fingerprint = JSON.stringify(value)
+    if (current.current?.fingerprint !== fingerprint)
+      current.current = { fingerprint, key: createRequestKey() }
+    return current.current.key
+  }, [])
+  const reset = useCallback(() => {
+    current.current = null
+  }, [])
+  return { get: keyFor, reset }
 }
 
 function createRequestKey() {

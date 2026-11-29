@@ -1,15 +1,11 @@
-import { createContext, useCallback, useContext } from 'react'
+import { useCallback } from 'react'
 import type { ReactNode } from 'react'
 import { api } from '@/api/business'
-import type { Shop } from '@/api/types'
 import { useConnectionStore } from '@/stores/connection-store'
 import { useApiResource } from '@/hooks/use-api-resource'
-import type { Resource } from '@/hooks/use-api-resource'
 
-const WorkspaceDataContext = createContext<{
-  shop: Resource<Shop>
-  health: Resource<{ message: string }>
-} | null>(null)
+import { WorkspaceDataContext, useWorkspaceData } from '@/hooks/use-workspace-data'
+
 export function WorkspaceDataProvider({ children }: { children: ReactNode }) {
   const shopId = useConnectionStore((s) => s.shopId)
   const shop = useApiResource(
@@ -21,11 +17,6 @@ export function WorkspaceDataProvider({ children }: { children: ReactNode }) {
       {children}
     </WorkspaceDataContext.Provider>
   )
-}
-export function useWorkspaceData() {
-  const context = useContext(WorkspaceDataContext)
-  if (!context) throw new Error('WorkspaceDataProvider missing')
-  return context
 }
 export function ConnectionStatus() {
   const { health } = useWorkspaceData()

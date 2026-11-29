@@ -1,3 +1,4 @@
+import { formStrings, useListParams } from '@/lib/business-helpers'
 import { useCallback, useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Plus, RefreshCw, Trash2 } from 'lucide-react'
@@ -10,13 +11,12 @@ import {
   BusinessCard,
   DataTable,
   ErrorNotice,
-  formStrings,
   Modal,
   PageHeader,
   Pager,
   ResourceView,
   SubmitButton,
-  useListParams,
+
 } from '@/components/business/common'
 import { useApiMutation, useApiResource, useIdempotencyKey } from '@/hooks/use-api-resource'
 import { useConnectionStore } from '@/stores/connection-store'
@@ -292,7 +292,7 @@ function OrderForm({ onDone }: { onDone: (id?: number) => void }) {
       if (!body.items.length) throw new Error('请至少添加一件商品。')
       if (items.some((line) => !Number.isSafeInteger(line.quantity) || line.quantity <= 0))
         throw new Error('商品数量必须为正整数。')
-      const result = await mutation.run(() => api.createOrder(shop, body, key(body)))
+      const result = await mutation.run(() => api.createOrder(shop, body, key.get(body)))
       if (result.ok) {
         key.reset()
         onDone(result.value?.id)

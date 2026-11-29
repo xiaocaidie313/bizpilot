@@ -1,3 +1,4 @@
+import { formStrings } from '@/lib/business-helpers'
 import { useCallback, useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
 import type { EChartsOption } from 'echarts'
@@ -12,7 +13,6 @@ import {
   BusinessCard,
   DataTable,
   ErrorNotice,
-  formStrings,
   PageHeader,
   ResourceView,
 } from '@/components/business/common'

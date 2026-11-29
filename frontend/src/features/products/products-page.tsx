@@ -1,3 +1,4 @@
+import { formStrings, useListParams } from '@/lib/business-helpers'
 import { useCallback, useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Plus, RefreshCw } from 'lucide-react'
@@ -11,13 +12,12 @@ import {
   ConfirmDelete,
   DataTable,
   ErrorNotice,
-  formStrings,
   Modal,
   PageHeader,
   Pager,
   ResourceView,
   SubmitButton,
-  useListParams,
+
 } from '@/components/business/common'
 import { useApiMutation, useApiResource, useIdempotencyKey } from '@/hooks/use-api-resource'
 import { useConnectionStore } from '@/stores/connection-store'
@@ -364,7 +364,7 @@ function AdjustmentForm({ product, onDone }: { product: Product; onDone: () => v
       if (!Number.isSafeInteger(body.quantity_delta) || body.quantity_delta === 0)
         throw new Error('调整量必须为非零整数。')
       if (!body.reason) throw new Error('请填写调整原因。')
-      const result = await mutation.run(() => api.adjust(shop, body, key(body)))
+      const result = await mutation.run(() => api.adjust(shop, body, key.get(body)))
       if (result.ok) {
         key.reset()
         onDone()
