@@ -89,3 +89,15 @@ go vet ./...
 现有真实 PostgreSQL 集成测试通过 `BIZPILOT_TEST_DSN` 显式启用，数据库名称必须以 `bizpilot_rest_test_` 开头。未设置 DSN 时跳过该项测试。集成场景覆盖订单事务、并发库存、幂等重试、状态流转、门店范围、退款、统计边界及导入导出。
 
 `internal/http/architecture_test.go` 同时约束三层依赖，防止数据库访问回流到 handler，或 Web 框架进入 service、repo。
+
+## 前端聊天接口与本地启动
+
+在仓库根目录执行 `./start-local.ps1`，统一使用 localhost:5173 → 127.0.0.1:8080。脚本从当前源码编译，复用现有本地数据库，并从同仓库的 `backend/agent/.env` 加载模型配置。日志位于根目录 `.local-run`。
+
+前端默认调用 `POST /api/v1/shops/{shop_id}/chat/stream`。handler 校验店铺归属并解析 ShopChatInput；service 验证 context 与路径一致并处理会话关联标识；模型客户端复用 `agent/llm`。原有 `POST /api/v1/chat/completions` 保留。
+
+请求包含 `stream:true/messages/context{shop_id,module,path}/conversation_id?`。返回先发 `event: meta` 与 conversation_id，再转发 Chat Completions 增量，最后发 `[DONE]`；上游错误、心跳和断开取消沿用既有行为。历史由前端完整提交，服务端不重复追加或持久化。当前聊天不提供 Idempotency-Key 结果回放，手动重试会再次调用模型。
+
+真实模型当前返回 `MODEL_INSUFFICIENT_BALANCE`（HTTP 402）；恢复可用额度后仍需从页面验收真实流式回复。回归记录：[2026-12-01 本地联调](../frontend/docs/integration-2026-12-01.md)。
+
+库存聊天入口现使用同仓库 agent/inventory 的 Eino ADK。四个只读工具复用业务 service；工具参数严格校验且不能指定其他 shop_id。运行开始后立刻返回 SSE 响应头，运行中模型错误通过 error 事件返回，HTTP 状态保持200。完整普通聊天接口仍沿用既有行为。设计和执行上限见 [第一步记录](../docs/steps/01-inventory-agent.md)。

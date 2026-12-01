@@ -44,7 +44,7 @@ Vite 开发和预览服务支持前端路由回退。部署 `dist` 时，Web 服
 
 可用空间不足以并排展示时，展开助手会临时切换为单独展示对话区；收起后恢复中间内容。左侧导航在小窗口下自动使用图标模式。
 
-Zustand 管理导航折叠、对话区开关、宽度和输入草稿；当前业务页面由路由管理。导航收起状态和对话区宽度保存在当前浏览器；每次刷新后对话区仍默认关闭。输入草稿只保存在当前页面内存中，切换业务路由不会清空。
+Zustand 管理导航折叠、对话区开关、宽度、聊天会话和输入草稿；当前业务页面由路由管理。导航收起状态和对话区宽度保存在当前浏览器；每次刷新后对话区仍默认关闭。聊天和草稿只保存在当前页面内存中，切换业务路由不会清空。
 
 ## 当前范围
 
@@ -58,7 +58,9 @@ Zustand 管理导航折叠、对话区开关、宽度和输入草稿；当前业
 
 后端业务实现及 `backend/openapi.json` 已具备，前端按其实际字段接入概览指标、增长率、分页、库存、客户偏好及导入导出。2026-11-29 已在真实 PostgreSQL 和浏览器中验证商品、客户、订单、库存、评价、退款、统计及文件任务，构建与 lint 通过。接口细节见 [前端接口接入说明](docs/api-contract.md)，本机启动地址和验证结果见 [真实联调记录](docs/integration-2026-11-29.md)。
 
-对话区提供当前业务上下文、建议问题和草稿输入。尚未接入 LLM 或 Agent，发送按钮保持禁用。
+对话区已适配可配置的 POST SSE：支持消息历史、逐段回复、停止生成、保留部分内容、错误提示、手动重新生成及新建对话。Enter 发送，Shift + Enter 换行，兼容中文输入法。收起侧栏或切换业务页面会保留当前请求；切换接口或店铺会停止原回复并隔离会话。
+
+在「工作区设置 → 经营助手 · 流式对话」配置聊天地址和连接 / 无数据超时。默认路径为 `shops/{shop_id}/chat/stream`，基于当前接口根地址解析，也支持完整 URL。同仓库后端现已提供该默认接口并复用 agent 模型配置，支持本文请求及会话关联元数据。真实模型当前返回 HTTP 402（余额不足），真实生成尚未验收通过。请求体、事件样例、环境变量和生命周期详见 [聊天 SSE 接入约定](docs/chat-sse.md)。
 
 ## 目录
 
@@ -70,10 +72,11 @@ src/
     layout/
       app-shell.tsx           # 三列框架、快捷键、空间限制
       sidebar.tsx             # 业务导航
-      chat-panel.tsx          # 对话预留区、拖动和键盘调整
+      chat-panel.tsx          # 流式对话、拖动和键盘调整
     ui/                       # shadcn/ui 官方组件
   config/navigation.ts        # 业务模块定义
   features/
+    chat/                     # POST SSE 协议、请求状态、消息与聊天配置
     overview/                 # 接口经营看板
     products/                 # 商品与库存
     customers/                # 客户与购买分析
@@ -88,8 +91,14 @@ src/
   hooks/use-element-width.ts  # 可用空间观察
   stores/workspace-store.ts   # Zustand 布局状态
   stores/connection-store.ts  # 当前店铺、接口地址与数据失效通知
+  stores/chat-store.ts        # 按连接和店铺隔离的内存会话
+  stores/chat-settings-store.ts # 聊天接口与超时配置
   index.css                   # Tailwind 与 shadcn 主题
   workspace.css               # 工作区布局和响应式样式
 ```
 
-后续业务页面可在 `features/` 中扩展；模型接入可从 `chat-panel.tsx` 的草稿与当前业务上下文开始。
+后续业务页面可在 `features/` 中扩展；聊天服务协议适配集中在 `features/chat/stream-protocol.ts`。
+
+推荐从仓库根目录运行 `start-local.ps1`，使用 http://localhost:5173 → http://127.0.0.1:8080；脚本每次编译当前后端。2026-12-01 已重新通过前端全部 46 个业务 API 方法及页面交互验证，范围与限制见 [本地联调记录](docs/integration-2026-12-01.md)。
+
+库存助手第一步已接入 Eino ADK 事件：查询过程展示工具名称、状态、条件及可展开依据，库存/商品/销量按业务字段展示；失败或停止后保留已完成结果。最终答案整段返回。聊天与工具记录仅在页面内存保存，刷新清空。参见 [第一步记录](../docs/steps/01-inventory-agent.md)。
