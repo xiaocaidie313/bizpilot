@@ -19,6 +19,8 @@ import {
 import { useApiResource } from '@/hooks/use-api-resource'
 import { useConnectionStore } from '@/stores/connection-store'
 import { dateTime, money, number, percent, presetRange, rangeQuery } from '@/lib/format'
+import { InventorySignals } from '@/features/inventory/inventory-signals'
+import { prepareInventoryInvestigation } from '@/features/chat/inventory-investigation'
 
 export function Dashboard({ salesOnly = false }: { salesOnly?: boolean }) {
   const shop = useConnectionStore((s) => s.shopId)
@@ -127,10 +129,7 @@ export function Dashboard({ salesOnly = false }: { salesOnly?: boolean }) {
     }
   }
   const reload = () => {
-    overview.reload()
-    trend.reload()
-    rankings.reload()
-    inventory.reload()
+    useConnectionStore.getState().invalidate()
   }
   return (
     <div className="page-content business-page">
@@ -152,6 +151,7 @@ export function Dashboard({ salesOnly = false }: { salesOnly?: boolean }) {
           导出成交订单
         </Button>
       </PageHeader>
+      {!salesOnly && <InventorySignals compact onInvestigate={prepareInventoryInvestigation} />}
       <BusinessCard>
         <form className="filter-form" key={`${range.start}-${range.end}`} onSubmit={applyRange}>
           <div className="business-tabs">

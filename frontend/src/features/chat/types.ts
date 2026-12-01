@@ -1,0 +1,75 @@
+import type { InventorySignalKind } from '@/api/types'
+
+export type ConversationId = string | number
+export type ChatMessageStatus = 'complete' | 'connecting' | 'streaming' | 'stopped' | 'error'
+export interface ChatContext {
+  shop_id: number
+  module: string
+  path: string
+  inventory_signal?: InventoryInvestigationContext
+}
+export interface InventoryInvestigationContext {
+  product_id: number
+  kind: InventorySignalKind
+  threshold: number
+}
+export interface ChatPayload {
+  stream: true
+  messages: { role: 'user' | 'assistant'; content: string }[]
+  context: ChatContext
+  conversation_id?: ConversationId
+}
+export interface ChatRequest {
+  url: string
+  payload: ChatPayload
+  key: string
+  connectTimeoutMs: number
+  idleTimeoutMs: number
+}
+export interface ChatMessage {
+  id: string
+  role: 'user' | 'assistant'
+  content: string
+  status: ChatMessageStatus
+  contextLabel: string
+  error?: { message: string; code?: string; requestId?: string }
+  progress?: string
+  tools?: ToolExecution[]
+}
+export interface ToolExecution {
+  id: string
+  name: string
+  label: string
+  arguments: unknown
+  status: 'running' | 'success' | 'error' | 'stopped'
+  result?: unknown
+  error?: string
+}
+export interface ChatSession {
+  draft: string
+  messages: ChatMessage[]
+  conversationId?: ConversationId
+  activeMessageId?: string
+  retryRequest?: ChatRequest
+  draftInvestigation?: { context: InventoryInvestigationContext; productTitle: string }
+}
+export type ChatStreamEvent =
+  | { type: 'delta'; text: string }
+  | { type: 'replace'; text: string }
+  | { type: 'conversation'; id: ConversationId }
+  | { type: 'status'; text: string }
+  | { type: 'tool'; execution: ToolExecution }
+  | { type: 'done' }
+
+export class ChatStreamError extends Error {
+  code: string
+  status?: number
+  requestId?: string
+  constructor(message: string, code = 'STREAM_ERROR', status?: number, requestId?: string) {
+    super(message)
+    this.name = 'ChatStreamError'
+    this.code = code
+    this.status = status
+    this.requestId = requestId
+  }
+}

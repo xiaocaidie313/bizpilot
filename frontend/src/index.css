@@ -4,6 +4,7 @@
 @import '@fontsource-variable/geist';
 @import './workspace.css';
 @import './business.css';
+@import './chat.css';
 
 @custom-variant dark (&:is(.dark *));
 

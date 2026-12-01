@@ -1,0 +1,67 @@
+import { Check, CircleAlert, LoaderCircle, Search } from 'lucide-react'
+import { dateTime, money, number } from '@/lib/format'
+import type { ToolExecution } from './types'
+import { profileMoneyLabels, profileRiskLabels, profileTextLabels } from '@/lib/store-profile'
+
+function object(value: unknown): Record<string, unknown> {
+  return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {}
+}
+const numeric = (value: unknown) => typeof value === 'number' && Number.isFinite(value) ? value : undefined
+const labels: Record<string, string> = { stock_lte: '库存上限', keyword: '关键词', page: '页码', page_size: '每页数量', product_id: '商品编号', start_at: '开始时间', end_at: '截止时间（不含）', limit: '排名数量' }
+const statuses = { running: '查询中', success: '已完成', error: '查询失败', stopped: '已停止' }
+
+export function ToolEvidence({ tools }: { tools: ToolExecution[] }) {
+  return <div className="chat-tool-list" aria-label="查询依据">
+    {tools.map((execution) => <details className="chat-tool" key={execution.id}>
+      <summary>
+        {execution.status === 'running' ? <LoaderCircle size={13} className="chat-spinner" /> : execution.status === 'success' ? <Check size={13} /> : <CircleAlert size={13} />}
+        <strong>{execution.label}</strong><span>{statuses[execution.status]}</span>
+      </summary>
+      <div className="chat-tool-body">
+        <dl className="chat-evidence-meta">
+          {Object.entries(object(execution.arguments)).map(([key, value]) => <div key={key}><dt>{labels[key] || key}</dt><dd>{String(value)}</dd></div>)}
+        </dl>
+        {execution.error && <p className="chat-tool-error">{execution.error}</p>}
+        {execution.status === 'stopped' && <p>查询已停止，未取得完成结果。</p>}
+        {execution.result !== undefined && <ToolResult execution={execution} />}
+      </div>
+    </details>)}
+  </div>
+}
+
+function ToolResult({ execution }: { execution: ToolExecution }) {
+  const result = object(execution.result)
+  const data = object(result.data)
+  const meta = object(result.meta)
+  const pagination = object(result.pagination)
+  const rows = Array.isArray(result.data) ? result.data.map(object) : data.id ? [data] : []
+  const ranking = execution.name === 'get_product_sales_rankings'
+  const metrics: Record<string, string> = { product_count: '商品数', stock_quantity: '库存总件数', out_of_stock_count: '缺货商品数', low_stock_count: '低库存商品数', stock_lte: '低库存阈值' }
+  return <>
+    {execution.name === 'get_store_profile' ? <>
+      <dl className="chat-evidence-metrics">
+        {Object.entries(profileTextLabels).map(([key, label]) => <div key={key}><dt>{label}</dt><dd>{typeof data[key] === 'string' && data[key] ? data[key] as string : '未填写'}</dd></div>)}
+        {Object.entries(profileMoneyLabels).map(([key, label]) => <div key={key}><dt>{label}</dt><dd>{numeric(data[key]) === undefined ? '未知' : money(numeric(data[key]))}</dd></div>)}
+        <div><dt>风险偏好</dt><dd>{profileRiskLabels[data.risk_preference as keyof typeof profileRiskLabels] ?? '未填写'}</dd></div>
+        <div><dt>规划可用额</dt><dd>{numeric(data.planning_cash) === undefined ? '未知' : money(numeric(data.planning_cash))}</dd></div>
+        <div><dt>单次试错上限</dt><dd>{numeric(data.effective_trial_cap) === undefined ? '未知' : money(numeric(data.effective_trial_cap))}</dd></div>
+      </dl>
+      <p>店主填写的规划约束，资金不随订单自动增减；未填写项保持未知。</p>
+      <p>资料保存时间：{typeof data.updated_at === 'string' ? dateTime(data.updated_at) : '尚未保存'}</p>
+    </> : execution.name === 'get_inventory_summary' ? <dl className="chat-evidence-metrics">
+      {Object.entries(metrics).map(([key, label]) => <div key={key}><dt>{label}</dt><dd>{number(numeric(data[key]))}</dd></div>)}
+      <p>缺货与低库存分开统计；低库存为 0 &lt; 库存 ≤ 阈值。</p>
+    </dl> : rows.length ? <div className="chat-evidence-table"><table>
+      <thead><tr><th>商品</th><th>{ranking ? '销量' : '库存'}</th><th>{ranking ? '销售额' : '售价'}</th></tr></thead>
+      <tbody>{rows.map((row, i) => <tr key={String(row.id ?? row.product_id ?? i)}>
+        <td>{String(row.title ?? row.product_title ?? '未命名商品')}<small>#{String(row.id ?? row.product_id ?? '')}</small></td>
+        <td>{number(numeric(ranking ? row.quantity : row.stock))}</td>
+        <td>{money(numeric(ranking ? row.sales_amount : row.price))}</td>
+      </tr>)}</tbody>
+    </table></div> : <p><Search size={12} /> 当前查询条件下没有商品记录。</p>}
+    {pagination.total !== undefined && <p>第 {String(pagination.page)} 页 · 共 {String(pagination.total)} 条，当前展示 {rows.length} 条。</p>}
+    {typeof meta.start_at === 'string' && typeof meta.end_at === 'string' && <p>销量范围：{dateTime(meta.start_at)} 至 {dateTime(meta.end_at)}（不含截止时刻）。</p>}
+    {typeof meta.generated_at === 'string' && <p>查询时间：{dateTime(meta.generated_at)}</p>}
+    {ranking && <p>仅展示销量排名，未上榜不代表没有销售。</p>}
+  </>
+}

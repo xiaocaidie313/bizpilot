@@ -1,16 +1,21 @@
 import { useEffect, useRef } from 'react'
 import type { KeyboardEvent, PointerEvent } from 'react'
+import { Link } from 'react-router'
 import {
   CornerDownLeft,
   GripVertical,
   MessageSquareText,
   Plus,
   Send,
+  Settings2,
   Sparkles,
+  Square,
   X,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useBusinessModule } from '@/hooks/use-business-module'
+import { useChat } from '@/features/chat/use-chat'
+import { ChatMessages } from '@/features/chat/chat-messages'
 import { CHAT_DEFAULT_WIDTH, CHAT_MIN_WIDTH, useWorkspaceStore } from '@/stores/workspace-store'
 
 interface ChatPanelProps {
@@ -31,12 +36,13 @@ export function ChatPanel({
   onResizeEnd,
 }: ChatPanelProps) {
   const module = useBusinessModule()
-  const draft = useWorkspaceStore((s) => s.chatDraft)
-  const setDraft = useWorkspaceStore((s) => s.setChatDraft)
+  const chat = useChat()
+  const { draft, setDraft } = chat
   const setWidth = useWorkspaceStore((s) => s.setChatWidth)
   const setOpen = useWorkspaceStore((s) => s.setChatOpen)
   const inputRef = useRef<HTMLTextAreaElement>(null)
   const dragging = useRef(false)
+  const composing = useRef(false)
   const initial = useRef({ x: 0, width: 0 })
 
   useEffect(() => {
@@ -92,6 +98,31 @@ export function ChatPanel({
     setDraft(text)
     inputRef.current?.focus()
   }
+  const send = () => {
+    if (chat.send()) inputRef.current?.focus({ preventScroll: true })
+  }
+  const onComposerKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (
+      event.key !== 'Enter' ||
+      event.shiftKey ||
+      composing.current ||
+      event.nativeEvent.isComposing ||
+      event.nativeEvent.keyCode === 229
+    )
+      return
+    event.preventDefault()
+    send()
+  }
+  const lastMessage = chat.messages.at(-1)
+  const statusLabel = chat.busy
+    ? lastMessage?.status === 'connecting'
+      ? '连接中'
+      : '生成中'
+    : lastMessage?.status === 'error'
+      ? '连接异常'
+      : chat.messages.length
+        ? '就绪'
+        : '待发送'
 
   return (
     <aside
@@ -131,19 +162,32 @@ export function ChatPanel({
             <Sparkles size={17} />
           </span>
           <strong>经营助手@@</strong>
-          <span className="connection-badge">未连接</span>
+          <span className={`connection-badge${chat.busy ? ' is-streaming' : ''}`}>
+            {statusLabel}
+          </span>
         </div>
         <div>
           <Button
             variant="ghost"
             size="icon"
-            title="清空草稿"
-            aria-label="清空草稿"
-            disabled={!draft}
-            onClick={() => setDraft('')}
+            title="新建对话"
+            aria-label="新建对话"
+            disabled={!draft && !chat.messages.length}
+            onClick={() => {
+              chat.clear()
+              inputRef.current?.focus()
+            }}
           >
             <Plus />
           </Button>
+          <Link
+            className="chat-settings-link"
+            to="/settings"
+            aria-label="聊天接口设置"
+            title="聊天接口设置"
+          >
+            <Settings2 size={16} />
+          </Link>
           <Button
             variant="ghost"
             size="icon"
@@ -159,38 +203,56 @@ export function ChatPanel({
         <span className="context-dot" />
         当前上下文<span>{module?.label ?? '工作空间'}</span>
       </div>
-      <div className="chat-body">
-        <div className="chat-welcome">
-          <div className="chat-welcome-mark">
-            <MessageSquareText size={27} strokeWidth={1.5} />
-            <span>
-              <Sparkles size={12} />
-            </span>
+      {chat.draftInvestigation && (
+        <div className="chat-investigation-context" role="status">
+          <div><strong>待发送的库存调查 · {chat.draftInvestigation.productTitle}</strong>
+            <span>商品 #{chat.draftInvestigation.context.product_id} · {chat.draftInvestigation.context.kind === 'out_of_stock' ? '缺货' : '低库存'} · 阈值 {chat.draftInvestigation.context.threshold}；发送后重新查数。</span>
           </div>
-          <span className="eyebrow">YOUR THINKING PARTNER</span>
-          <h2>一起，看见更多可能。</h2>
-          <p>
-            从一个问题开始，
-            <br />
-            探索数据背后的经营思路。
-          </p>
+          <Button variant="ghost" size="icon" aria-label="移除库存调查上下文" onClick={chat.clearInvestigation}><X size={14} /></Button>
         </div>
-        <div className="prompt-list">
-          <span>你可以从这里开始</span>
-          {[
-            '帮我梳理当前业务的核心指标',
-            '我应该关注哪些经营变化？',
-            '如何找到下一步的增长机会？',
-          ].map((text) => (
-            <button type="button" key={text} onClick={() => seedDraft(text)}>
-              <MessageSquareText size={15} />
-              <span>{text}</span>
-              <CornerDownLeft size={13} />
-            </button>
-          ))}
+      )}
+      {chat.messages.length ? (
+        <ChatMessages messages={chat.messages} open={open} busy={chat.busy} onRetry={chat.retry} />
+      ) : (
+        <div className="chat-body">
+          <div className="chat-welcome">
+            <div className="chat-welcome-mark">
+              <MessageSquareText size={27} strokeWidth={1.5} />
+              <span>
+                <Sparkles size={12} />
+              </span>
+            </div>
+            <span className="eyebrow">YOUR THINKING PARTNER</span>
+            <h2>一起，看见更多可能。</h2>
+            <p>
+              从一个问题开始，
+              <br />
+              探索数据背后的经营思路。
+            </p>
+          </div>
+          <div className="prompt-list">
+            <span>你可以从这里开始</span>
+            {[
+              '检查当前店铺低库存和缺货商品',
+              '结合销量，我应关注哪些库存变化？',
+              '还缺哪些数据，才能判断是否补货？',
+            ].map((text) => (
+              <button type="button" key={text} onClick={() => seedDraft(text)}>
+                <MessageSquareText size={15} />
+                <span>{text}</span>
+                <CornerDownLeft size={13} />
+              </button>
+            ))}
+          </div>
         </div>
-      </div>
+      )}
       <div className="chat-composer-wrap">
+        {chat.configurationError && (
+          <p className="chat-config-error" role="alert">
+            {chat.configurationError}
+            <Link to="/settings">修改设置</Link>
+          </p>
+        )}
         <div className="chat-composer">
           <label className="sr-only" htmlFor="chat-draft">
             对话草稿
@@ -200,22 +262,44 @@ export function ChatPanel({
             ref={inputRef}
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={onComposerKeyDown}
+            onCompositionStart={() => {
+              composing.current = true
+            }}
+            onCompositionEnd={() => {
+              composing.current = false
+            }}
             placeholder="写下你的经营问题…"
             rows={3}
           />
           <div className="composer-toolbar">
-            <span>对话界面预留</span>
+            <span>{chat.busy ? '可继续编辑下一条问题' : 'Enter 发送 · Shift + Enter 换行'}</span>
             <Button
+              className="chat-send"
               size="icon"
-              disabled
-              aria-label="发送消息（尚未连接模型）"
-              title="接入模型后即可发送"
+              disabled={!chat.busy && (!draft.trim() || !!chat.configurationError)}
+              aria-label={chat.busy ? '停止生成' : '发送消息'}
+              title={chat.busy ? '停止生成并保留已有内容' : '发送消息'}
+              onClick={chat.busy ? chat.stop : send}
             >
-              <Send size={16} />
+              {chat.busy ? <Square size={13} fill="currentColor" /> : <Send size={16} />}
             </Button>
           </div>
         </div>
-        <p className="chat-footnote">尚未接入模型，草稿不会发送。</p>
+        <p className="chat-footnote">
+          {chat.messages.length
+            ? '对话保留在当前页面，刷新后清空。'
+            : '发送前可在工作区设置中配置聊天接口。'}
+        </p>
+        <span className="sr-only" role="status">
+          {chat.busy
+            ? statusLabel
+            : lastMessage?.status === 'complete'
+              ? '助手回复已完成'
+              : lastMessage?.status === 'stopped'
+                ? '已停止生成'
+                : ''}
+        </span>
       </div>
     </aside>
   )

@@ -14,11 +14,43 @@ export interface Page<T> {
   pagination: Pagination
 }
 export type Query = Record<string, string | number | boolean | undefined | null>
+export type InventorySignalKind = 'out_of_stock' | 'low_stock'
+export interface InventorySignal {
+  id: string
+  kind: InventorySignalKind
+  severity: 'critical' | 'warning'
+  product_id: Id
+  product_title: string
+  stock: number
+  threshold: number
+  observed_at: string
+  rule_version: string
+}
 export interface Shop {
   id: Id
   name: string
   type: string
   description?: string
+}
+export interface StoreProfileInput {
+  version: number
+  target_customer: string
+  main_categories: string
+  style_positioning: string
+  operating_goal: string
+  available_cash: number | null
+  minimum_cash_reserve: number | null
+  max_trial_budget: number | null
+  risk_preference: 'cautious' | 'balanced' | 'aggressive' | null
+}
+export interface StoreProfile extends StoreProfileInput {
+  shop_id: Id
+  updated_at: string | null
+  currency: 'CNY'
+  source: 'owner_declared'
+  planning_cash: number | null
+  effective_trial_cap: number | null
+  missing_fields: string[]
 }
 export interface Product {
   id: Id

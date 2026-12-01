@@ -10,6 +10,7 @@ import type {
   DataTask,
   ImportError,
   InventorySummary,
+  InventorySignal,
   Order,
   OrderInput,
   OrderStatus,
@@ -26,6 +27,8 @@ import type {
   Review,
   ReviewSummary,
   Shop,
+  StoreProfile,
+  StoreProfileInput,
   TrendPoint,
 } from './types'
 
@@ -58,6 +61,12 @@ async function entity<T>(path: string, signal?: AbortSignal) {
   return value
 }
 export const api = {
+  storeProfile: (shop: number, signal?: AbortSignal) =>
+    entity<StoreProfile>(shopPath(shop, 'profile'), signal),
+  saveStoreProfile: (shop: number, body: StoreProfileInput, key: string) =>
+    dataRequest<StoreProfile>(shopPath(shop, 'profile'), { method: 'PUT', body, idempotencyKey: key }),
+  inventorySignals: (shop: number, query: Query, signal?: AbortSignal) =>
+    list<InventorySignal>(shopPath(shop, 'insights/inventory'), query, signal),
   health: async (signal?: AbortSignal) => {
     const value = await request<{ message: string }>('health', { raw: true, signal })
     if (!value || typeof value.message !== 'string')

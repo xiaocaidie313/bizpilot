@@ -501,3 +501,14 @@
     animation: none;
   }
 }
+.inventory-signals { display: grid; gap: 12px; margin-bottom: 16px; }
+.inventory-signal { padding: 15px; border: 1px solid #e8edf6; border-radius: 9px; background: #fafbff; }
+.inventory-signal-heading { display: flex; align-items: center; gap: 8px; color: #62738c; }
+.inventory-signal-heading > strong { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.inventory-signal-heading > span { flex-shrink: 0; font-size: 12px; padding: 3px 7px; border-radius: 4px; background: #fff1db; color: #a47c3a; }
+.inventory-signal-out_of_stock .inventory-signal-heading > span { background: #fcebea; color: #b46d66; }
+.inventory-signal p { font-size: 13px; line-height: 1.7; }
+.inventory-signal .row-actions { justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+.profile-fields { border: 0; padding: 0; min-width: 0; }
+.profile-budget-summary { display: flex; gap: 12px 28px; flex-wrap: wrap; font-size: 13px; }
+.profile-budget-summary span { display: flex; gap: 10px; }

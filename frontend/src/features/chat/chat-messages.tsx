@@ -1,0 +1,92 @@
+import { useLayoutEffect, useRef } from 'react'
+import { LoaderCircle, RotateCcw } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import type { ChatMessage } from './types'
+import { ToolEvidence } from './tool-evidence'
+
+export function ChatMessages({
+  messages,
+  open,
+  busy,
+  onRetry,
+}: {
+  messages: ChatMessage[]
+  open: boolean
+  busy: boolean
+  onRetry: () => void
+}) {
+  const body = useRef<HTMLDivElement>(null)
+  const pinned = useRef(true)
+  const lastUser = useRef<string | undefined>(undefined)
+  useLayoutEffect(() => {
+    const element = body.current
+    const userId = messages.findLast((message) => message.role === 'user')?.id
+    if (userId !== lastUser.current) pinned.current = true
+    lastUser.current = userId
+    if (open && pinned.current && element) element.scrollTop = element.scrollHeight
+  }, [messages, open])
+  return (
+    <div
+      ref={body}
+      className="chat-body chat-transcript"
+      role="log"
+      aria-label="对话消息"
+      aria-live="off"
+      onScroll={() => {
+        const element = body.current
+        if (element)
+          pinned.current = element.scrollHeight - element.scrollTop - element.clientHeight < 64
+      }}
+    >
+      {messages.map((message, index) => {
+        const pending = message.status === 'connecting' || message.status === 'streaming'
+        const retryable =
+          !busy && index === messages.length - 1 && ['stopped', 'error'].includes(message.status)
+        return (
+          <article
+            key={message.id}
+            className={`chat-message chat-message-${message.role}`}
+            aria-label={message.role === 'user' ? '我的消息' : '助手回复'}
+          >
+            <div className="chat-message-heading">
+              <strong>{message.role === 'user' ? '你' : '经营助手'}</strong>
+              <span>{message.contextLabel}</span>
+            </div>
+            {!!message.tools?.length && <ToolEvidence tools={message.tools} />}
+            {message.content && <div className="chat-message-content">{message.content}</div>}
+            {pending && (
+              <div className="chat-message-progress">
+                <LoaderCircle size={13} className="chat-spinner" />
+                <span>
+                  {message.progress ||
+                    (message.status === 'connecting'
+                      ? '正在连接…'
+                      : message.content
+                        ? '正在生成…'
+                        : '正在思考…')}
+                </span>
+              </div>
+            )}
+            {message.status === 'stopped' && (
+              <p className="chat-message-note">
+                已停止生成{message.content ? '，已保留收到的内容。' : '。'}
+              </p>
+            )}
+            {message.error && (
+              <div className="chat-message-error" role="alert">
+                <p>{message.error.message}</p>
+                {message.error.requestId && <span>请求编号：{message.error.requestId}</span>}
+              </div>
+            )}
+            {retryable && (
+              <Button className="chat-retry" variant="ghost" size="sm" onClick={onRetry}>
+                <RotateCcw size={13} />
+                重新生成
+              </Button>
+            )}
+          </article>
+        )
+      })}
+    </div>
+  )
+}

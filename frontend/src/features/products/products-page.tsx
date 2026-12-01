@@ -22,6 +22,8 @@ import {
 import { useApiMutation, useApiResource, useIdempotencyKey } from '@/hooks/use-api-resource'
 import { useConnectionStore } from '@/stores/connection-store'
 import { dateTime, money, positiveId, toCents } from '@/lib/format'
+import { InventorySignals } from '@/features/inventory/inventory-signals'
+import { prepareInventoryInvestigation } from '@/features/chat/inventory-investigation'
 
 export function ProductsPage() {
   const shop = useConnectionStore((s) => s.shopId)
@@ -70,7 +72,7 @@ export function ProductsPage() {
   return (
     <div className="page-content business-page">
       <PageHeader title="商品与库存" description="查询商品、维护价格，并记录每一次库存调整。">
-        <Button variant="outline" onClick={products.reload}>
+        <Button variant="outline" onClick={() => useConnectionStore.getState().invalidate()}>
           <RefreshCw />
           刷新
         </Button>
@@ -82,7 +84,7 @@ export function ProductsPage() {
       <div className="business-tabs">
         <button
           type="button"
-          aria-pressed={params.get('view') !== 'inventory'}
+          aria-pressed={params.get('view') !== 'inventory' && params.get('view') !== 'signals'}
           onClick={() => update({ view: undefined })}
         >
           商品列表
@@ -94,9 +96,12 @@ export function ProductsPage() {
         >
           库存记录
         </button>
+        <button type="button" aria-pressed={params.get('view') === 'signals'} onClick={() => update({ view: 'signals' })}>库存信号</button>
       </div>
       {params.get('view') === 'inventory' ? (
         <InventoryHistory />
+      ) : params.get('view') === 'signals' ? (
+        <InventorySignals onInvestigate={prepareInventoryInvestigation} />
       ) : (
         <>
           <BusinessCard>

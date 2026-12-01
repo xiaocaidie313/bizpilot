@@ -21,6 +21,8 @@ import { useApiMutation, useApiResource } from '@/hooks/use-api-resource'
 import { useConnectionStore } from '@/stores/connection-store'
 import { positiveId } from '@/lib/format'
 import { ModulePage } from '@/features/workspace/module-page'
+import { ChatSettings } from '@/features/chat/chat-settings'
+import { StoreProfileCard } from './store-profile-card'
 
 export function SettingsPage() {
   const apiBase = useConnectionStore((s) => s.apiBase)
@@ -45,7 +47,7 @@ export function SettingsPage() {
   }
   return (
     <div className="page-content business-page">
-      <PageHeader title="工作区设置" description="配置接口连接、当前店铺及工作区布局。" />
+      <PageHeader title="服装店设置" description="维护服装店资料、经营约束及工作区连接。" />
       <BusinessCard>
         <h2 className="section-title">接口连接</h2>
         <form className="business-form" key={`${apiBase}:${shopId}`} onSubmit={submit}>
@@ -92,6 +94,8 @@ export function SettingsPage() {
           )}
         </ResourceView>
       </BusinessCard>
+      <StoreProfileCard />
+      <ChatSettings />
       <ModulePage moduleId="settings" embedded />
       {choosing && (
         <Modal open title="选择店铺" onClose={() => setChoosing(false)}>
@@ -148,8 +152,8 @@ function ShopForm({ shop, onDone }: { shop?: Shop; onDone: (created?: Shop) => v
         </label>
         <label>
           店铺类型
-          <select name="type" required defaultValue={shop?.type ?? 'food'}>
-            <option value="food">餐饮</option>
+          <select name="type" required defaultValue={shop?.type ?? 'clothing'}>
+            {shop?.type === 'food' && <option value="food">餐饮（历史联调数据）</option>}
             <option value="clothing">服饰</option>
           </select>
         </label>
