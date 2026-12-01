@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "MODEL_INSUFFICIENT_BALANCE",
+    "message": "模型账户余额不足，请补充额度后重试",
+    "request_id": "由服务端生成"
+  }
+}

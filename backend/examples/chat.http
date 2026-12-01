@@ -1,0 +1,26 @@
+@base = http://localhost:8080
+
+### 普通聊天----返回 Chat Completions JSON
+POST {{base}}/api/v1/chat/completions
+Content-Type: application/json
+
+{
+  "messages": [{"role": "user", "content": "你好，请介绍一下自己。"}],
+  "stream": false,
+  "max_tokens": 256
+}
+
+### 多轮流式聊天----返回 data 事件 正常结束为 data: [DONE]
+POST {{base}}/api/v1/chat/completions
+Content-Type: application/json
+Accept: text/event-stream
+
+{
+  "messages": [
+    {"role": "user", "content": "你好"},
+    {"role": "assistant", "content": "你好，我是 BizPilot 经营助手。"},
+    {"role": "user", "content": "分析营业额需要哪些数据？"}
+  ],
+  "stream": true,
+  "max_tokens": 256
+}

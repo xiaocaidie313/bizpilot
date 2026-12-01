@@ -1,0 +1,7 @@
+{
+  "messages": [
+    {"role": "user", "content": "你好，请介绍一下自己。"}
+  ],
+  "stream": true,
+  "max_tokens": 256
+}

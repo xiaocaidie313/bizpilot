@@ -23,8 +23,9 @@ type DatabaseConfig struct {
 
 // 服务配置
 type Config struct {
-	HTTPAddr string
-	Database DatabaseConfig
+	HTTPAddr     string
+	AgentEnvFile string
+	Database     DatabaseConfig
 }
 
 // 加载配置----不设置环境变量时使用本地开发默认值
@@ -36,7 +37,8 @@ func Load() Config {
 	}
 
 	return Config{
-		HTTPAddr: env("HTTP_ADDR", ":8080"),
+		HTTPAddr:     env("HTTP_ADDR", ":8080"),
+		AgentEnvFile: env("AGENT_ENV_FILE", "agent/.env"),
 		Database: DatabaseConfig{
 			Host:     env("DB_HOST", "127.0.0.1"),
 			Port:     env("DB_PORT", defaultPort),

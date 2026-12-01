@@ -1,0 +1,57 @@
+package types
+
+import (
+	"bizpilot/agent/llm"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+)
+
+// 聊天请求----多轮对话由调用方携带完整 messages
+type ChatInput struct {
+	Messages      []llm.Message      `json:"messages"`
+	Temperature   *float64           `json:"temperature,omitempty"`
+	MaxTokens     int                `json:"max_tokens,omitempty"`
+	Stream        bool               `json:"stream,omitempty"`
+	StreamOptions *ChatStreamOptions `json:"stream_options,omitempty"`
+}
+type ChatStreamOptions struct {
+	IncludeUsage bool `json:"include_usage"`
+}
+
+// ShopChatInput matches the workspace's POST SSE payload. History remains
+// client-owned; conversation_id is a correlation label, not stored history.
+type ShopChatInput struct {
+	ChatInput
+	Context        ChatContext     `json:"context"`
+	ConversationID json.RawMessage `json:"conversation_id,omitempty"`
+}
+
+type ChatContext struct {
+	ShopID          uint                    `json:"shop_id"`
+	Module          string                  `json:"module"`
+	Path            string                  `json:"path"`
+	InventorySignal *InventorySignalContext `json:"inventory_signal,omitempty"`
+}
+
+func (in ChatInput) LLMRequest() llm.ChatRequest {
+	return llm.ChatRequest{Messages: in.Messages, Temperature: in.Temperature, MaxTokens: in.MaxTokens}
+}
+
+// 模型边界----服务层不依赖 HTTP 连接和 SSE 解析
+type ChatModel interface {
+	Chat(context.Context, llm.ChatRequest) (*llm.ChatResponse, error)
+	OpenStream(context.Context, ChatInput) (ChatStream, error)
+}
+type ChatStream interface {
+	Next() (json.RawMessage, error)
+	Close() error
+}
+type ModelHTTPError struct{ Status int }
+
+func (e *ModelHTTPError) Error() string {
+	return fmt.Sprintf("model provider returned HTTP %d", e.Status)
+}
+
+var ErrModelProtocol = errors.New("invalid model stream response")

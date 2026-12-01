@@ -4,8 +4,10 @@ import (
 	"bizpilot/internal/config"
 	"bizpilot/internal/db"
 	"bizpilot/internal/http"
+	"bizpilot/internal/model"
 	"bizpilot/internal/repo"
 	"bizpilot/internal/service"
+	"bizpilot/internal/types"
 	"context"
 	"fmt"
 	"log"
@@ -46,7 +48,13 @@ func run() error {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	services := service.New(repo.New(database))
+	var chat types.ChatModel
+	if client, err := model.NewFromEnv(cfg.AgentEnvFile); err != nil {
+		log.Printf("模型聊天未启用: %v", err)
+	} else {
+		chat = client
+	}
+	services := service.New(repo.New(database), chat)
 	go services.RunDataTasks(ctx)
 
 	router := http.NewRouter(services)

@@ -5336,6 +5336,562 @@
           }
         }
       }
+    },
+    "/api/v1/chat/completions": {
+      "post": {
+        "operationId": "chatCompletions",
+        "summary": "模型聊天，支持 JSON 与 SSE",
+        "description": "模型聊天。地址、模型和 API Key 从 agent/.env 加载，AGENT_ENV_FILE 可指定其他路径，进程中已有 LLM_* 环境变量优先；不接受调用方指定 model 或 api_key。模型未配置时此接口返回503，其他业务接口继续工作。支持 system/user/assistant 文本消息；多轮对话由调用方提交完整 messages，不保存聊天记录。普通响应直接返回 Chat Completions 格式（id/model/choices/usage），不使用业务接口 data 包装。\n\nstream=true 时先验证上游状态，再返回 text/event-stream；每个事件为 data: <原始JSON分片>，逐块刷新，保留 choices[].delta.content、reasoning_content、finish_reason 和 usage。正常结束发送 data: [DONE]。每15秒无条件发送一次 : ping 注释供连接保活，客户端忽略注释即可。开始传输前的错误仍返回 JSON 和正确 HTTP 状态；开始后发生错误时 HTTP 状态仍为200，发送 event: error，其 data 为统一 error 对象并关闭连接，不发送 [DONE]。客户端断开会取消上游请求；整个模型请求受 agent 配置的 LLM_TIMEOUT（默认60s）约束，不自动重试。需使用 POST + fetch ReadableStream 或 curl -N，原生 EventSource 不能提交这个 POST JSON 请求。",
+        "externalDocs": {
+          "description": "硅基流动官方 SSE 协议",
+          "url": "https://docs.siliconflow.cn/docs/userguide/capabilities/stream-mode"
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChatInput"
+              },
+              "example": {
+                "messages": [
+                  {
+                    "role": "user",
+                    "content": "你好"
+                  }
+                ],
+                "stream": true,
+                "max_tokens": 256
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "非流式返回 JSON；流式返回 SSE，流中错误由 error 事件报告",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatResponse"
+                }
+              },
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                },
+                "example": "data: {\"choices\":[{\"delta\":{\"content\":\"你好\"}}]}\n\ndata: [DONE]\n\n"
+              }
+            }
+          },
+          "400": {
+            "description": "请求参数无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "MODEL_INSUFFICIENT_BALANCE：模型账户额度不足，补充额度后重试",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "MODEL_RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "MODEL_CONFIGURATION_ERROR / MODEL_UPSTREAM_ERROR / MODEL_CONNECTION_FAILED / MODEL_INVALID_RESPONSE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "MODEL_NOT_CONFIGURED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "MODEL_TIMEOUT",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/shops/{shop_id}/chat/stream": {
+      "post": {
+        "operationId": "shopChatStream",
+        "summary": "库存经营助手：Eino ADK + 只读工具 + SSE",
+        "description": "接收前端完整 messages/context/conversation_id。店铺由路径及归属校验绑定，模型不能通过工具参数改选店铺。Eino ADK ChatModelAgent + Runner 自主调用库存概况、商品查询、商品详情、商品销量排名四个只读工具，串行执行。最多4次模型请求、8次工具调用、60秒；对话与查询记录仅在当前页面内存保存。SSE 先发送 meta.conversation_id，再以 JSON type=status/tool_start/tool_result/tool_error 实时发送过程，最终以 type=replace 返回完整答案，正常结束发送 [DONE]。开始运行前的输入与配置错误返回 JSON；运行过程中模型错误、超限或超时通过 error SSE 事件报告，保留已取得的依据。查询失败事件可由模型依据失败原因重新选择查询。Idempotency-Key 不提供结果回放，手动重试重新运行。页面上下文是元数据，不代表已查询业务数据。 可选context.inventory_signal携带商品编号、信号类型和阈值，只作为可能已过期的调查入口。后端发送模型请求前校验商品归属；Agent必须取得目标商品当前get_product依据后才能输出最终调查结论，否则发AGENT_MISSING_EVIDENCE错误。点击库存信号仅准备本地草稿，用户点击发送后才运行。",
+        "parameters": [
+          {
+            "name": "shop_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShopChatInput"
+              },
+              "example": {
+                "stream": true,
+                "messages": [
+                  {
+                    "role": "user",
+                    "content": "你好"
+                  }
+                ],
+                "context": {
+                  "shop_id": 1,
+                  "module": "sales",
+                  "path": "/sales"
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Eino ADK 运行事件流，包含真实工具依据与完整答案。运行开始后错误仍使用 HTTP 200 + error SSE。",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                },
+                "example": "event: meta\ndata: {\"conversation_id\":\"chat-123\"}\n\ndata: {\"type\":\"tool_start\",\"call_id\":\"call-1\",\"tool\":\"get_inventory_summary\",\"label\":\"库存概况\",\"arguments\":{},\"model_requests\":1,\"tool_calls\":1}\n\ndata: {\"type\":\"tool_result\",\"call_id\":\"call-1\",\"tool\":\"get_inventory_summary\",\"label\":\"库存概况\",\"arguments\":{},\"result\":{\"data\":{\"stock_quantity\":57}},\"model_requests\":1,\"tool_calls\":1}\n\ndata: {\"type\":\"replace\",\"text\":\"基于本次查询…\",\"model_requests\":2,\"tool_calls\":1}\n\ndata: [DONE]\n\n"
+              }
+            }
+          },
+          "400": {
+            "description": "请求参数无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "MODEL_INSUFFICIENT_BALANCE：模型账户额度不足，补充额度后重试",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "当前测试账号/店铺范围内不存在",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "MODEL_RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "MODEL_CONFIGURATION_ERROR / MODEL_UPSTREAM_ERROR / MODEL_CONNECTION_FAILED / MODEL_INVALID_RESPONSE / AGENT_MISSING_EVIDENCE（运行中通过error SSE返回）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "MODEL_NOT_CONFIGURED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "MODEL_TIMEOUT",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/shops/{shop_id}/insights/inventory": {
+      "get": {
+        "operationId": "inventorySignals",
+        "summary": "当前缺货及低库存信号",
+        "parameters": [
+          {
+            "name": "shop_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "stock_lte",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0,
+              "maximum": 1000000000,
+              "default": 10
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "default": 1
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "default": 20,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "out_of_stock",
+                "low_stock"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Envelope"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/InventorySignal"
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "参数错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "当前测试账号/店铺范围内不存在",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "库存、状态、幂等或唯一值冲突",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "内部错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "description": "普通业务规则按当前商品库存生成，不调用模型、不持久化历史告警。缺货为stock=0，低库存为0<stock<=stock_lte；默认阈值10，范围0到1000000000。按库存升序及商品编号排序。软删除商品排除，按店铺隔离。信号不代表预计断货日期。",
+        "tags": [
+          "Insights"
+        ]
+      }
+    },
+    "/api/v1/shops/{shop_id}/profile": {
+      "get": {
+        "tags": [
+          "Store"
+        ],
+        "parameters": [
+          {
+            "name": "shop_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Envelope"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/StoreProfile"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "参数错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "当前测试账号/店铺范围内不存在",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "库存、状态、幂等或唯一值冲突",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "内部错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "operationId": "getStoreProfile",
+        "summary": "读取服装店画像与经营约束",
+        "description": "仅限当前测试商家关联店铺。不支持查询参数。未知资金不会默认成0。"
+      },
+      "put": {
+        "tags": [
+          "Store"
+        ],
+        "parameters": [
+          {
+            "name": "shop_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 128
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Envelope"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/StoreProfile"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "参数错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "当前测试账号/店铺范围内不存在",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "库存、状态、幂等或唯一值冲突",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "内部错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "operationId": "putStoreProfile",
+        "summary": "替换服装店画像与经营约束",
+        "description": "行锁及版本校验防止旧页面覆盖；同路径同幂等键重放首次响应。保存只声明约束，不变更资金、价格、库存或采购。",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StoreProfileInput"
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -6569,6 +7125,483 @@
         },
         "required": [],
         "additionalProperties": false
+      },
+      "ChatMessage": {
+        "type": "object",
+        "required": [
+          "role",
+          "content"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "role": {
+            "type": "string",
+            "enum": [
+              "system",
+              "user",
+              "assistant"
+            ]
+          },
+          "content": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "ChatInput": {
+        "type": "object",
+        "required": [
+          "messages"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "messages": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "$ref": "#/components/schemas/ChatMessage"
+            },
+            "description": "完整对话历史；后端不保存会话历史"
+          },
+          "stream": {
+            "type": "boolean",
+            "default": false
+          },
+          "temperature": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 2
+          },
+          "max_tokens": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "0 或省略时使用上游默认值"
+          },
+          "stream_options": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "include_usage": {
+                "type": "boolean"
+              }
+            },
+            "description": "仅 stream=true 时可用，传递给上游；usage 事件原样保留"
+          }
+        }
+      },
+      "ChatResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "choices": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "index": {
+                  "type": "integer"
+                },
+                "message": {
+                  "$ref": "#/components/schemas/ChatMessage"
+                },
+                "finish_reason": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "usage": {
+            "type": "object",
+            "properties": {
+              "prompt_tokens": {
+                "type": "integer"
+              },
+              "completion_tokens": {
+                "type": "integer"
+              },
+              "total_tokens": {
+                "type": "integer"
+              }
+            }
+          }
+        }
+      },
+      "ShopChatInput": {
+        "type": "object",
+        "required": [
+          "messages",
+          "stream",
+          "context"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "messages": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "$ref": "#/components/schemas/ChatMessage"
+            },
+            "description": "完整对话历史；后端不保存会话历史"
+          },
+          "stream": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "temperature": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 2
+          },
+          "max_tokens": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "0 或省略时使用上游默认值"
+          },
+          "stream_options": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "include_usage": {
+                "type": "boolean"
+              }
+            },
+            "description": "仅 stream=true 时可用，传递给上游；usage 事件原样保留"
+          },
+          "context": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "shop_id",
+              "module",
+              "path"
+            ],
+            "properties": {
+              "shop_id": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "module": {
+                "type": "string",
+                "minLength": 1
+              },
+              "path": {
+                "type": "string",
+                "pattern": "^/"
+              },
+              "inventory_signal": {
+                "$ref": "#/components/schemas/InventorySignalContext"
+              }
+            }
+          },
+          "conversation_id": {
+            "oneOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "description": "会话关联标识。首次省略；后续原样回传 meta 事件中的值。服务端不保存历史，完整 messages 由前端提交。"
+          }
+        }
+      },
+      "InventorySignal": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "severity",
+          "product_id",
+          "product_title",
+          "stock",
+          "threshold",
+          "observed_at",
+          "rule_version"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "由商品与信号类型生成的当前信号标识，不是持久化告警ID"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "out_of_stock",
+              "low_stock"
+            ]
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "critical",
+              "warning"
+            ]
+          },
+          "product_id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "product_title": {
+            "type": "string"
+          },
+          "stock": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "threshold": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000000
+          },
+          "observed_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "rule_version": {
+            "type": "string"
+          }
+        }
+      },
+      "InventorySignalContext": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "product_id",
+          "kind",
+          "threshold"
+        ],
+        "properties": {
+          "product_id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "out_of_stock",
+              "low_stock"
+            ]
+          },
+          "threshold": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000000
+          }
+        }
+      },
+      "StoreProfileInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "version"
+        ],
+        "properties": {
+          "target_customer": {
+            "type": "string",
+            "maxLength": 1000,
+            "description": "店主填写的数据，空串为未填写。"
+          },
+          "main_categories": {
+            "type": "string",
+            "maxLength": 1000,
+            "description": "店主填写的数据，空串为未填写。"
+          },
+          "style_positioning": {
+            "type": "string",
+            "maxLength": 1000,
+            "description": "店主填写的数据，空串为未填写。"
+          },
+          "operating_goal": {
+            "type": "string",
+            "maxLength": 1000,
+            "description": "店主填写的数据，空串为未填写。"
+          },
+          "available_cash": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1000000000000,
+            "description": "人民币整数分；null为未知，0为明确零。"
+          },
+          "minimum_cash_reserve": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1000000000000,
+            "description": "人民币整数分；null为未知，0为明确零。"
+          },
+          "max_trial_budget": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1000000000000,
+            "description": "人民币整数分；null为未知，0为明确零。"
+          },
+          "risk_preference": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "cautious",
+              "balanced",
+              "aggressive",
+              null
+            ]
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "GET得到的版本；首次保存为0，成功后加1；旧版本返回409。"
+          }
+        },
+        "description": "PUT替换整个画像。文字遗漏清为空串，金额或偏好遗漏/null清为空；建议客户端发送全部可编辑字段。"
+      },
+      "StoreProfile": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "target_customer",
+          "main_categories",
+          "style_positioning",
+          "operating_goal",
+          "available_cash",
+          "minimum_cash_reserve",
+          "max_trial_budget",
+          "risk_preference",
+          "version",
+          "shop_id",
+          "updated_at",
+          "currency",
+          "source",
+          "planning_cash",
+          "effective_trial_cap",
+          "missing_fields"
+        ],
+        "properties": {
+          "target_customer": {
+            "type": "string",
+            "maxLength": 1000,
+            "description": "店主填写的数据，空串为未填写。"
+          },
+          "main_categories": {
+            "type": "string",
+            "maxLength": 1000,
+            "description": "店主填写的数据，空串为未填写。"
+          },
+          "style_positioning": {
+            "type": "string",
+            "maxLength": 1000,
+            "description": "店主填写的数据，空串为未填写。"
+          },
+          "operating_goal": {
+            "type": "string",
+            "maxLength": 1000,
+            "description": "店主填写的数据，空串为未填写。"
+          },
+          "available_cash": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1000000000000,
+            "description": "人民币整数分；null为未知，0为明确零。"
+          },
+          "minimum_cash_reserve": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1000000000000,
+            "description": "人民币整数分；null为未知，0为明确零。"
+          },
+          "max_trial_budget": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1000000000000,
+            "description": "人民币整数分；null为未知，0为明确零。"
+          },
+          "risk_preference": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "cautious",
+              "balanced",
+              "aggressive",
+              null
+            ]
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "GET得到的版本；首次保存为0，成功后加1；旧版本返回409。"
+          },
+          "shop_id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "updated_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "currency": {
+            "const": "CNY"
+          },
+          "source": {
+            "const": "owner_declared"
+          },
+          "planning_cash": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1000000000000,
+            "description": "人民币整数分；null为未知，0为明确零。"
+          },
+          "effective_trial_cap": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1000000000000,
+            "description": "人民币整数分；null为未知，0为明确零。"
+          },
+          "missing_fields": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "description": "人工声明，不是实时资金账本。planning_cash=max(0,available_cash-minimum_cash_reserve)，effective_trial_cap=min(planning_cash,max_trial_budget)；缺少必要输入时计算值为null。未保存为version0、updated_at null；GET不创建记录。"
       }
     }
   }

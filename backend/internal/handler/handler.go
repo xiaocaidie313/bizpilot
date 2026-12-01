@@ -99,7 +99,7 @@ func requestContext(c *gin.Context) {
 	c.Header("X-BizPilot-Mode", "fixed-test-identity")
 	c.Header("Access-Control-Allow-Origin", "*")
 	c.Header("Access-Control-Allow-Headers", "Content-Type, Idempotency-Key")
-	c.Header("Access-Control-Allow-Methods", "GET, POST, PATCH, DELETE, OPTIONS")
+	c.Header("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
 	c.Header("Access-Control-Expose-Headers", "Location, X-Request-ID, X-BizPilot-Mode")
 	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 6<<20)
 	if c.Request.Method == "OPTIONS" {

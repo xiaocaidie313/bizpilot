@@ -63,6 +63,7 @@ func AutoMigrate(database *gorm.DB) error {
 	if err := database.AutoMigrate(
 		&types.Owner{},
 		&types.Shop{},
+		&types.StoreProfile{},
 		&types.Product{},
 		&types.Customer{},
 		&types.Order{},

@@ -11,9 +11,18 @@ import (
 )
 
 // Service 负责业务校验与用例编排，仓储是唯一持久化入口。
-type Service struct{ repo *repo.Repository }
+type Service struct {
+	repo *repo.Repository
+	chat types.ChatModel
+}
 
-func New(repository *repo.Repository) *Service { return &Service{repo: repository} }
+func New(repository *repo.Repository, models ...types.ChatModel) *Service {
+	s := &Service{repo: repository}
+	if len(models) > 0 {
+		s.chat = models[0]
+	}
+	return s
+}
 func response(data any, err error) (types.Response, error) {
 	return types.Response{Data: data, Meta: metadata()}, err
 }
