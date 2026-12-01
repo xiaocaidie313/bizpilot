@@ -1,0 +1,5 @@
+.local-run/
+.env
+.env.*
+!.env.example
+*.exe
