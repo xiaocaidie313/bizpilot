@@ -22,6 +22,8 @@ import { useApiMutation, useApiResource, useIdempotencyKey } from '@/hooks/use-a
 import { useConnectionStore } from '@/stores/connection-store'
 import { dateTime, money, positiveId, rangeQuery } from '@/lib/format'
 import { OrderRefunds, OrderReviews } from './order-extras'
+import { OrderCostSection } from '@/features/cost/order-cost'
+import { costMoney } from '@/lib/costs'
 
 export function OrdersPage() {
   const shop = useConnectionStore((s) => s.shopId)
@@ -437,6 +439,7 @@ function OrderDetail({ id }: { id: number }) {
           <div className="business-tabs">
             {[
               ['items', '商品明细'],
+              ['cost', '成本与毛利'],
               ['reviews', '订单评价'],
               ['refunds', '退款记录'],
             ].map(([value, label]) => (
@@ -460,6 +463,7 @@ function OrderDetail({ id }: { id: number }) {
                   { key: 'spec', label: '成交规格', render: (item) => item.sku_id ? `${item.color} / ${item.size} · SKU #${item.sku_id}` : '未分规格' },
                   { key: 'unit', label: '成交单价', render: (item) => money(item.unit_price) },
                   { key: 'quantity', label: '数量', render: (item) => item.quantity },
+                  { key: 'cost', label: '原始销售成本', render: (item) => costMoney(item.cost_snapshot?.sales_cost) },
                   {
                     key: 'sum',
                     label: '明细金额',
@@ -470,6 +474,8 @@ function OrderDetail({ id }: { id: number }) {
             ) : (
               <ErrorNotice error={new Error('订单详情未返回商品明细。')} />
             )
+          ) : tab === 'cost' ? (
+            <OrderCostSection id={id}/>
           ) : tab === 'reviews' ? (
             <OrderReviews orderId={id} />
           ) : (

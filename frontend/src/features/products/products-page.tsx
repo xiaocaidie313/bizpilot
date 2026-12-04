@@ -28,6 +28,9 @@ import { SKUDetail } from './sku-detail'
 import { ProductMetricsWorkspace } from './product-metrics'
 import { usePageContextStore } from '@/stores/page-context-store'
 import { prepareInventoryInvestigation } from '@/features/chat/inventory-investigation'
+import { InventoryCostSection } from '@/features/cost/inventory-cost'
+import { CostWorkspace } from '@/features/cost/cost-workspace'
+import { costMoney } from '@/lib/costs'
 
 export function ProductsPage() {
   const shop = useConnectionStore((s) => s.shopId)
@@ -88,11 +91,11 @@ export function ProductsPage() {
           新增商品
         </Button>
       </PageHeader>
-      {analysisContext?.selected_product_id && <p className="form-hint" role="status">助手当前商品对象：#{analysisContext.selected_product_id}；可在详情关闭后继续询问此商品。<Button variant="ghost" size="sm" onClick={() => usePageContextStore.getState().set(contextScope, { ...analysisContext, selected_product_id: undefined })}>清除分析对象</Button></p>}
+      {analysisContext?.selected_product_id && <p className="form-hint" role="status">助手当前商品对象：#{analysisContext.selected_product_id}{analysisContext.filters?.sku_id ? ` / SKU #${analysisContext.filters.sku_id}` : ''}；可在详情关闭后继续询问此商品。<Button variant="ghost" size="sm" onClick={() => {usePageContextStore.getState().set(contextScope); if (params.get('view') === 'costs') update({product_id: undefined, sku_id: undefined})}}>清除分析对象</Button></p>}
       <div className="business-tabs">
         <button
           type="button"
-          aria-pressed={params.get('view') !== 'inventory' && params.get('view') !== 'signals' && params.get('view') !== 'metrics'}
+          aria-pressed={!['inventory', 'signals', 'metrics', 'costs'].includes(params.get('view') ?? '')}
           onClick={() => update({ view: undefined })}
         >
           商品列表
@@ -106,8 +109,11 @@ export function ProductsPage() {
         </button>
         <button type="button" aria-pressed={params.get('view') === 'signals'} onClick={() => update({ view: 'signals' })}>库存信号</button>
         <button type="button" aria-pressed={params.get('view') === 'metrics'} onClick={() => update({ view: 'metrics' })}>经营指标</button>
+        <button type="button" aria-pressed={params.get('view') === 'costs'} onClick={() => update({ view: 'costs' })}>成本与毛利</button>
       </div>
-      {params.get('view') === 'inventory' ? (
+      {params.get('view') === 'costs' ? (
+        <CostWorkspace/>
+      ) : params.get('view') === 'inventory' ? (
         <InventoryHistory />
       ) : params.get('view') === 'metrics' ? (
         <ProductMetricsWorkspace />
@@ -330,6 +336,7 @@ function ProductDetail({ id }: { id: number }) {
           <dd>{dateTime(p.created_at)}</dd>
         </dl>
         <SKUDetail product={p}/>
+        <InventoryCostSection key={p.id} product={p}/>
       </>)}
     </ResourceView>
   )
@@ -481,6 +488,10 @@ function AdjustmentDetail({ id }: { id: number }) {
           <dd>{a.stock_after ?? '—'}</dd>
           <dt>调整量</dt>
           <dd>{a.quantity_delta}</dd>
+          <dt>本次变动成本（绝对值）</dt>
+          <dd>{a.cost_tracked ? costMoney(a.cost_amount) : '尚无成本记录'}</dd>
+          <dt>其中未知成本件数</dt>
+          <dd>{a.cost_tracked ? a.unknown_cost_quantity : '未知'}</dd>
           <dt>原因</dt>
           <dd>{a.reason === 'purchase_delivery' ? '采购到货' : a.reason}</dd>
           <dt>备注</dt>

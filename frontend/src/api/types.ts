@@ -199,6 +199,7 @@ export const orderStatuses = {
 } as const
 export type OrderStatus = keyof typeof orderStatuses
 export interface OrderItem {
+	 cost_snapshot?: import('./cost').CostSnapshot | null
 	 sku_id?: Id | null
 	 color?: string
 	 size?: string
@@ -225,6 +226,10 @@ export interface OrderInput {
   items: { product_id: Id; sku_id?: Id; quantity: number }[]
 }
 export interface Adjustment {
+	 cost_tracked?: boolean
+	 known_cost_amount?: number
+	 unknown_cost_quantity?: number
+	 cost_amount?: number | null
   sku_id?: Id | null
   sku_stock_after?: number | null
   stock_after?: number
@@ -235,7 +240,7 @@ export interface Adjustment {
   note?: string
   created_at?: string
 }
-export type AdjustmentInput = Omit<Adjustment, 'id' | 'created_at' | 'stock_after' | 'sku_stock_after'>
+export type AdjustmentInput = Omit<Adjustment, 'id' | 'created_at' | 'stock_after' | 'sku_stock_after' | 'cost_tracked' | 'known_cost_amount' | 'unknown_cost_quantity' | 'cost_amount'>
 export interface PurchaseSummary extends AnalyticsMeta {
   sales_amount?: number
   order_count?: number

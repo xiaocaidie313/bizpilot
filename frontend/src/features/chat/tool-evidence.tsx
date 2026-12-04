@@ -7,6 +7,7 @@ import { MetricEvidence } from './metric-evidence'
 import { TaskEvidence } from './task-evidence'
 import { RadarEvidence } from './radar-evidence'
 import { DecisionEvidence } from './decision-evidence'
+import { CostEvidence } from './cost-evidence'
 
 function object(value: unknown): Record<string, unknown> {
   return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {}
@@ -35,6 +36,7 @@ export function ToolEvidence({ tools }: { tools: ToolExecution[] }) {
 }
 
 function ToolResult({ execution }: { execution: ToolExecution }) {
+  if (['get_inventory_cost', 'get_profit_analysis'].includes(execution.name)) return <CostEvidence execution={execution}/>
   if (['create_decision_draft','get_decision','get_decision_history'].includes(execution.name)) return <DecisionEvidence execution={execution}/>
   if (['get_store_memories', 'propose_store_memory', 'get_conversation_history', 'get_sales_trend', 'compare_periods', 'get_return_analysis', 'get_profit_analysis'].includes(execution.name)) return <><p>{execution.name === 'propose_store_memory' ? '已保存待确认候选，请在店铺设置确认后生效。' : '以下为本轮查询快照，当前业务状态需重新查询。'}</p><pre className="chat-evidence-json">{JSON.stringify(execution.result, null, 2)}</pre></>
   if (execution.name === 'query_business_tasks' || execution.name === 'get_business_task') return <TaskEvidence execution={execution} />

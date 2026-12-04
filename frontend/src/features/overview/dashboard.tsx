@@ -33,6 +33,7 @@ import { InventorySignals } from '@/features/inventory/inventory-signals'
 import { prepareInventoryInvestigation } from '@/features/chat/inventory-investigation'
 import { chartTheme } from '@/lib/chart-theme'
 import { usePageContextStore } from '@/stores/page-context-store'
+import { ProfitPanel } from '@/features/cost/profit-panel'
 
 export function Dashboard({ salesOnly = false }: { salesOnly?: boolean }) {
   const shop = useConnectionStore((s) => s.shopId)
@@ -361,6 +362,7 @@ export function Dashboard({ salesOnly = false }: { salesOnly?: boolean }) {
           商品销售额按成交单价 × 数量统计，尚未分摊订单级优惠，可能与实付成交额不同。
         </p>
       </BusinessCard>
+      <BusinessCard><ProfitPanel query={query}/></BusinessCard>
       <footer className="page-footer">
         <span>按 Asia/Shanghai 划分统计日期；结束日期包含当天。</span>
         <span>缺失数据以「—」显示。</span>

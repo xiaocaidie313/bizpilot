@@ -5,6 +5,7 @@ import type { EChartsOption } from 'echarts'
 import { BarChart, LineChart, PieChart } from 'echarts/charts'
 import { GridComponent, LegendComponent, TooltipComponent } from 'echarts/components'
 import { CanvasRenderer } from 'echarts/renderers'
+import { chartTheme } from '@/lib/chart-theme'
 
 registerCharts([
   BarChart,
@@ -51,8 +52,19 @@ export function Chart({
   }, [])
 
   useEffect(() => {
+    const theme = chartTheme()
     instance.current?.setOption(
-      { ...option, animation: !window.matchMedia('(prefers-reduced-motion: reduce)').matches },
+      {
+        color: theme.palette,
+        ...option,
+        tooltip: {
+          backgroundColor: theme.surface,
+          borderColor: theme.border,
+          textStyle: { color: theme.foreground },
+          ...option.tooltip,
+        },
+        animation: !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+      },
       { notMerge: true },
     )
   }, [option])

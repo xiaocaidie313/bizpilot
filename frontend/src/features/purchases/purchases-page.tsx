@@ -42,7 +42,7 @@ export function PurchasesPage() {
       <Button onClick={() => setCreating(true)}><Plus />新建采购单</Button>
     </PageHeader>
     <BusinessCard>
-      <p className="form-hint">这里保存店主录入的采购和到货记录。采购金额不代表实际付款；已有库存成本、销售毛利暂未核算。</p>
+      <p className="form-hint">这里保存采购和到货记录。新入库按本次进价形成先进先出批次；旧库存成本不回填。库存成本与销售毛利可在商品页查看，采购金额不代表实际付款。</p>
       <form className="filter-form" key={params.toString()} onSubmit={filter}>
         <label>采购状态<select name="status" aria-label="采购状态" defaultValue={params.get('status') ?? ''}>
           <option value="">全部状态</option>
@@ -194,7 +194,7 @@ function PurchaseContents({ order }: { order: PurchaseOrder }) {
       { key: 'unit', label: '采购进价', render: item => money(item.unit_cost) },
       { key: 'total', label: '采购金额', render: item => money(item.line_cost) },
     ]} />
-    <p className="form-hint">采购和下单状态由你登记。本步支持整单到货入库，采购金额不等于付款记录，现有库存成本与销售毛利保持未知。</p>
+    <p className="form-hint">采购和下单状态由你登记。整单到货入库同时记录本次进价批次，采购金额不等于付款；旧现货成本仍保持未知。</p>
     {order.receipt && <p className="success-notice">入库记录 #{order.receipt.id} · {order.receipt.total_quantity} 件 · {dateTime(order.receipt.received_at)}</p>}
     <ErrorNotice error={mutation.error} />
     <div className="form-actions">

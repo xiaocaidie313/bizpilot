@@ -56,7 +56,7 @@ export function PurchaseEvidence({ execution }: { execution: ToolExecution }) {
       {receipt.id ? <p>已登记整单入库 #{String(receipt.id)} · {number(numeric(receipt.total_quantity))} 件 · {typeof receipt.received_at === 'string' ? dateTime(receipt.received_at) : '时间未知'}。</p> : <p>尚无到货入库记录。草稿与待到货采购不增加当前现货。</p>}
       {typeof data.note === 'string' && data.note && <p>采购备注：{data.note}</p>}
     </>}
-    <p>金额仅为本采购单的成本记录；实际付款、旧库存成本及销售毛利未知。预计到货是计划，不能作为交付承诺。</p>
+    <p>金额仅为本采购单的进价记录，不代表付款；全量库存成本与销售毛利需另查成本依据，旧现货不回填。预计到货是计划，不能作为交付承诺。</p>
     {typeof meta.generated_at === 'string' && <p>查询时间：{dateTime(meta.generated_at)}</p>}
   </>
 }
