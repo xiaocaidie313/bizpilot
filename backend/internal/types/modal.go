@@ -26,6 +26,7 @@ const (
 
 // 店铺----业务数据都按店铺隔离
 type Shop struct {
+	IsDemo      bool      `gorm:"not null;default:false" json:"is_demo"`
 	ID          uint      `gorm:"primaryKey" json:"id"`
 	Type        ShopType  `json:"type"`
 	Name        string    `json:"name"`

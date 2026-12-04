@@ -201,5 +201,5 @@ func (s *Service) inventoryTools(shop uint) []inventory.Tool {
 			}
 			return toolResult(s.ProductRankings(ctx, shop, q))
 		}},
-	}, s.purchaseTools(shop)...)
+	}, append(append(append(s.purchaseTools(shop), s.metricTools(shop)...), s.taskTools(shop)...), s.radarTools(shop)...)...)
 }

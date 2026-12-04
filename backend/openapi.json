@@ -6897,6 +6897,1671 @@
           }
         }
       }
+    },
+    "/api/v1/demo-shops": {
+      "post": {
+        "operationId": "createClothingDemoShop",
+        "summary": "createClothingDemoShop",
+        "description": "新建独立服装演示店，不重置当前店铺；幂等键可重放。Location指向/api/v1/shops/{id}。",
+        "parameters": [],
+        "responses": {
+          "400": {
+            "description": "参数错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "当前测试账号/店铺范围内不存在",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "库存、状态、幂等或唯一值冲突",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "内部错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Envelope"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/DemoShopResult"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DemoShopInput"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/shops/{shop_id}/metrics/definitions": {
+      "get": {
+        "operationId": "metricDefinitions",
+        "summary": "metricDefinitions",
+        "description": "",
+        "parameters": [
+          {
+            "name": "shop_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "参数错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "当前测试账号/店铺范围内不存在",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "库存、状态、幂等或唯一值冲突",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "内部错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Envelope"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/MetricDefinition"
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/shops/{shop_id}/metrics/products": {
+      "get": {
+        "operationId": "productMetrics",
+        "summary": "productMetrics",
+        "description": "等长滚动窗口；成交额未扣退款，库存为当前时点。增长零分母null，低基数不触发增长信号，折算天数不是预测，库存成本/毛利未知。",
+        "parameters": [
+          {
+            "name": "shop_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "window_days",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 30,
+              "default": 7
+            }
+          },
+          {
+            "name": "product_id",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "参数错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "当前测试账号/店铺范围内不存在",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "库存、状态、幂等或唯一值冲突",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "内部错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Envelope"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/ProductMetrics"
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/shops/{shop_id}/business-tasks": {
+      "get": {
+        "operationId": "getBusiness-Tasks",
+        "summary": "本店持久化经营任务；分页",
+        "description": "本店持久化经营任务；分页",
+        "parameters": [
+          {
+            "name": "shop_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Envelope"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/BusinessTask"
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "无效输入"
+          },
+          "404": {
+            "description": "本店资源不存在"
+          },
+          "409": {
+            "description": "版本、状态或预算约束冲突"
+          }
+        }
+      },
+      "post": {
+        "operationId": "postBusiness-Tasks",
+        "summary": "保存人工输入目标与假设方案，待审批；金额整数分，不调用模型",
+        "description": "保存人工输入目标与假设方案，待审批；金额整数分，不调用模型",
+        "parameters": [
+          {
+            "name": "shop_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Envelope"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/BusinessTask"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "无效输入"
+          },
+          "404": {
+            "description": "本店资源不存在"
+          },
+          "409": {
+            "description": "版本、状态或预算约束冲突"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BusinessTaskInput"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/shops/{shop_id}/business-tasks/{task_id}": {
+      "get": {
+        "operationId": "getBusiness-TasksTaskId",
+        "summary": "计划、行动、审批、模拟情景、最近20次观测及观测总数；租约字段不外露",
+        "description": "计划、行动、审批、模拟情景、最近20次观测及观测总数；租约字段不外露",
+        "parameters": [
+          {
+            "name": "shop_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "task_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Envelope"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/BusinessTaskDetail"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "无效输入"
+          },
+          "404": {
+            "description": "本店资源不存在"
+          },
+          "409": {
+            "description": "版本、状态或预算约束冲突"
+          }
+        }
+      },
+      "patch": {
+        "operationId": "patchBusiness-TasksTaskId",
+        "summary": "按version暂停、恢复或取消",
+        "description": "按version暂停、恢复或取消",
+        "parameters": [
+          {
+            "name": "shop_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "task_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Envelope"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/BusinessTask"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "无效输入"
+          },
+          "404": {
+            "description": "本店资源不存在"
+          },
+          "409": {
+            "description": "版本、状态或预算约束冲突"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BusinessTaskPatch"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/shops/{shop_id}/business-tasks/{task_id}/replans": {
+      "post": {
+        "operationId": "postBusiness-TasksTaskIdReplans",
+        "summary": "替换方案并增加计划版本，旧参数审批失效，最多20版",
+        "description": "替换方案并增加计划版本，旧参数审批失效，最多20版",
+        "parameters": [
+          {
+            "name": "shop_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "task_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Envelope"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/BusinessTask"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "无效输入"
+          },
+          "404": {
+            "description": "本店资源不存在"
+          },
+          "409": {
+            "description": "版本、状态或预算约束冲突"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BusinessTaskReplan"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/shops/{shop_id}/business-tasks/{task_id}/observations": {
+      "post": {
+        "operationId": "postBusiness-TasksTaskIdObservations",
+        "summary": "记录自当前模拟以来已成交件数及当前库存；未扣退款，不证明因果",
+        "description": "记录自当前模拟以来已成交件数及当前库存；未扣退款，不证明因果",
+        "parameters": [
+          {
+            "name": "shop_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "task_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Envelope"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/BusinessObservation"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "无效输入"
+          },
+          "404": {
+            "description": "本店资源不存在"
+          },
+          "409": {
+            "description": "版本、状态或预算约束冲突"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmptyInput"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/shops/{shop_id}/business-tasks/{task_id}/observations/{observation_id}": {
+      "get": {
+        "operationId": "getBusiness-TasksTaskIdObservationsObservationId",
+        "summary": "BusinessObservation",
+        "description": "",
+        "parameters": [
+          {
+            "name": "shop_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "task_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "observation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Envelope"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/BusinessObservation"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "无效输入"
+          },
+          "404": {
+            "description": "本店资源不存在"
+          },
+          "409": {
+            "description": "版本、状态或预算约束冲突"
+          }
+        }
+      }
+    },
+    "/api/v1/shops/{shop_id}/business-actions/{action_id}/approvals": {
+      "post": {
+        "operationId": "postBusiness-ActionsActionIdApprovals",
+        "summary": "人工批准精确版本与参数哈希；预算未知或超限阻止；24小时有效",
+        "description": "人工批准精确版本与参数哈希；预算未知或超限阻止；24小时有效",
+        "parameters": [
+          {
+            "name": "shop_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "action_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Envelope"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/BusinessApproval"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "无效输入"
+          },
+          "404": {
+            "description": "本店资源不存在"
+          },
+          "409": {
+            "description": "版本、状态或预算约束冲突"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BusinessActionConfirm"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/shops/{shop_id}/business-actions/{action_id}/executions": {
+      "post": {
+        "operationId": "postBusiness-ActionsActionIdExecutions",
+        "summary": "重新检查预算与审批，仅运行采购三情景模拟，不改变真实库存或现金",
+        "description": "重新检查预算与审批，仅运行采购三情景模拟，不改变真实库存或现金",
+        "parameters": [
+          {
+            "name": "shop_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "action_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Envelope"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/BusinessExecution"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "无效输入"
+          },
+          "404": {
+            "description": "本店资源不存在"
+          },
+          "409": {
+            "description": "版本、状态或预算约束冲突"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BusinessActionConfirm"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/shops/{shop_id}/radar/topics": {
+      "get": {
+        "operationId": "getRadarTopics",
+        "summary": "本店观察主题列表，每店最多50个",
+        "description": "本店观察主题列表，每店最多50个",
+        "parameters": [
+          {
+            "name": "shop_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Envelope"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/RadarTopic"
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "无效输入"
+          },
+          "404": {
+            "description": "本店资源不存在"
+          },
+          "409": {
+            "description": "版本、状态或预算约束冲突"
+          }
+        }
+      },
+      "post": {
+        "operationId": "postRadarTopics",
+        "summary": "登记单一来源/口径/单位的外部观察主题；不自动抓取",
+        "description": "登记单一来源/口径/单位的外部观察主题；不自动抓取",
+        "parameters": [
+          {
+            "name": "shop_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Envelope"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/RadarTopic"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "无效输入"
+          },
+          "404": {
+            "description": "本店资源不存在"
+          },
+          "409": {
+            "description": "版本、状态或预算约束冲突"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RadarTopicInput"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/shops/{shop_id}/radar/topics/{topic_id}": {
+      "get": {
+        "operationId": "getRadarTopicsTopicId",
+        "summary": "最近60天时序及已完成日期的等长7天趋势分析；每期至少3点、上期均值至少5、增长至少30%；零方差Z分数null",
+        "description": "最近60天时序及已完成日期的等长7天趋势分析；每期至少3点、上期均值至少5、增长至少30%；零方差Z分数null",
+        "parameters": [
+          {
+            "name": "shop_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "topic_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Envelope"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/RadarTopicDetail"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "无效输入"
+          },
+          "404": {
+            "description": "本店资源不存在"
+          },
+          "409": {
+            "description": "版本、状态或预算约束冲突"
+          }
+        }
+      }
+    },
+    "/api/v1/shops/{shop_id}/radar/topics/{topic_id}/observations": {
+      "post": {
+        "operationId": "postRadarTopicsTopicIdObservations",
+        "summary": "手工未核验每日单值；日期归一到上海时区，最近60天且非未来；每日重复409",
+        "description": "手工未核验每日单值；日期归一到上海时区，最近60天且非未来；每日重复409",
+        "parameters": [
+          {
+            "name": "shop_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "topic_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Envelope"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/RadarObservation"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "无效输入"
+          },
+          "404": {
+            "description": "本店资源不存在"
+          },
+          "409": {
+            "description": "版本、状态或预算约束冲突"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RadarObservationInput"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/shops/{shop_id}/radar/topics/{topic_id}/observations/{observation_id}": {
+      "get": {
+        "operationId": "getRadarTopicsTopicIdObservationsObservationId",
+        "summary": "RadarObservation",
+        "description": "",
+        "parameters": [
+          {
+            "name": "shop_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "topic_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "observation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Envelope"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/RadarObservation"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "无效输入"
+          },
+          "404": {
+            "description": "本店资源不存在"
+          },
+          "409": {
+            "description": "版本、状态或预算约束冲突"
+          }
+        }
+      }
+    },
+    "/api/v1/shops/{shop_id}/radar/scans": {
+      "post": {
+        "operationId": "postRadarScans",
+        "summary": "规则扫描店内增长和匹配外部趋势；同来源候选更新保留处置状态；未再次命中标记信号不活跃",
+        "description": "规则扫描店内增长和匹配外部趋势；同来源候选更新保留处置状态；未再次命中标记信号不活跃",
+        "parameters": [
+          {
+            "name": "shop_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Envelope"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/RadarScanResult"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "无效输入"
+          },
+          "404": {
+            "description": "本店资源不存在"
+          },
+          "409": {
+            "description": "版本、状态或预算约束冲突"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmptyInput"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/shops/{shop_id}/opportunities": {
+      "get": {
+        "operationId": "getOpportunities",
+        "summary": "Opportunity",
+        "description": "",
+        "parameters": [
+          {
+            "name": "shop_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Envelope"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/Opportunity"
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "无效输入"
+          },
+          "404": {
+            "description": "本店资源不存在"
+          },
+          "409": {
+            "description": "版本、状态或预算约束冲突"
+          }
+        }
+      }
+    },
+    "/api/v1/shops/{shop_id}/opportunities/{opportunity_id}": {
+      "get": {
+        "operationId": "getOpportunitiesOpportunityId",
+        "summary": "最新信号、匹配理由、最近30条支持/反证及总数、关联任务、店铺资金约束",
+        "description": "最新信号、匹配理由、最近30条支持/反证及总数、关联任务、店铺资金约束",
+        "parameters": [
+          {
+            "name": "shop_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "opportunity_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Envelope"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/OpportunityDetail"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "无效输入"
+          },
+          "404": {
+            "description": "本店资源不存在"
+          },
+          "409": {
+            "description": "版本、状态或预算约束冲突"
+          }
+        }
+      },
+      "patch": {
+        "operationId": "patchOpportunitiesOpportunityId",
+        "summary": "按version更新发现/观察/调查/归档状态，创建任务进入验证中",
+        "description": "按version更新发现/观察/调查/归档状态，创建任务进入验证中",
+        "parameters": [
+          {
+            "name": "shop_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "opportunity_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Envelope"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/Opportunity"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "无效输入"
+          },
+          "404": {
+            "description": "本店资源不存在"
+          },
+          "409": {
+            "description": "版本、状态或预算约束冲突"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpportunityPatch"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/shops/{shop_id}/opportunities/{opportunity_id}/evidence": {
+      "post": {
+        "operationId": "postOpportunitiesOpportunityIdEvidence",
+        "summary": "记录手工来源支持或反证，来源未核验；链接只记录，不抓取",
+        "description": "记录手工来源支持或反证，来源未核验；链接只记录，不抓取",
+        "parameters": [
+          {
+            "name": "shop_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "opportunity_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Envelope"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/OpportunityEvidence"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "无效输入"
+          },
+          "404": {
+            "description": "本店资源不存在"
+          },
+          "409": {
+            "description": "版本、状态或预算约束冲突"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpportunityEvidenceInput"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/shops/{shop_id}/opportunities/{opportunity_id}/evidence/{evidence_id}": {
+      "get": {
+        "operationId": "getOpportunitiesOpportunityIdEvidenceEvidenceId",
+        "summary": "OpportunityEvidence",
+        "description": "",
+        "parameters": [
+          {
+            "name": "shop_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "opportunity_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "evidence_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Envelope"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/OpportunityEvidence"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "无效输入"
+          },
+          "404": {
+            "description": "本店资源不存在"
+          },
+          "409": {
+            "description": "版本、状态或预算约束冲突"
+          }
+        }
+      }
+    },
+    "/api/v1/shops/{shop_id}/opportunities/{opportunity_id}/tasks": {
+      "post": {
+        "operationId": "postOpportunitiesOpportunityIdTasks",
+        "summary": "机会转验证任务，同机会仅一个未结束任务；Location指向business-tasks/{id}；仍需审批",
+        "description": "机会转验证任务，同机会仅一个未结束任务；Location指向business-tasks/{id}；仍需审批",
+        "parameters": [
+          {
+            "name": "shop_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "opportunity_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Envelope"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/BusinessTask"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "无效输入"
+          },
+          "404": {
+            "description": "本店资源不存在"
+          },
+          "409": {
+            "description": "版本、状态或预算约束冲突"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BusinessTaskInput"
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -7538,6 +9203,10 @@
           },
           "description": {
             "type": "string"
+          },
+          "is_demo": {
+            "type": "boolean",
+            "default": false
           }
         },
         "required": [],
@@ -9095,6 +10764,1664 @@
           "updated_at"
         ],
         "description": "列表只含摘要；详情含items及可选receipt。draft不计为已下单待到货，ordered不增加现货，received一次性增加全部库存。预计到货为店主填写的计划，不是交付承诺。金额为采购成本记录；旧库存成本、销售毛利及付款未知。"
+      },
+      "DemoShopInput": {
+        "type": "object",
+        "properties": {
+          "seed": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000000
+          }
+        },
+        "required": []
+      },
+      "DemoShopResult": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "food",
+              "clothing"
+            ]
+          },
+          "description": {
+            "type": "string"
+          },
+          "is_demo": {
+            "type": "boolean",
+            "default": false
+          },
+          "scenario": {
+            "type": "string"
+          },
+          "seed": {
+            "type": "integer"
+          },
+          "product_count": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "customer_count": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "order_count": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "id",
+          "created_at",
+          "updated_at",
+          "name",
+          "type",
+          "description",
+          "is_demo",
+          "scenario",
+          "seed",
+          "product_count",
+          "customer_count",
+          "order_count"
+        ]
+      },
+      "MetricDefinition": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "formula": {
+            "type": "string"
+          },
+          "missing_policy": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "unit",
+          "formula",
+          "missing_policy"
+        ]
+      },
+      "ProductMetrics": {
+        "type": "object",
+        "properties": {
+          "product_id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "stock": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "price": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "registered_skus": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "zero_stock_skus": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "current_units": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "previous_units": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "current_revenue": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "previous_revenue": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "title": {
+            "type": "string"
+          },
+          "sku_tracking": {
+            "type": "boolean"
+          },
+          "units_growth": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "growth_reason": {
+            "type": "string"
+          },
+          "daily_units": {
+            "type": "number"
+          },
+          "stock_cover_days": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "inventory_cost": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "sales_gross_profit": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "signals": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "product_id",
+          "stock",
+          "price",
+          "registered_skus",
+          "zero_stock_skus",
+          "current_units",
+          "previous_units",
+          "current_revenue",
+          "previous_revenue",
+          "title",
+          "sku_tracking",
+          "units_growth",
+          "growth_reason",
+          "daily_units",
+          "stock_cover_days",
+          "inventory_cost",
+          "sales_gross_profit",
+          "signals"
+        ]
+      },
+      "BusinessTask": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "shop_id": {
+            "type": "integer"
+          },
+          "product_id": {
+            "type": "integer"
+          },
+          "sku_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "objective": {
+            "type": "string"
+          },
+          "source_kind": {
+            "type": "string"
+          },
+          "source_id": {
+            "type": "integer"
+          },
+          "target_units": {
+            "type": "integer"
+          },
+          "budget_max": {
+            "type": "integer"
+          },
+          "observation_days": {
+            "type": "integer"
+          },
+          "check_every_minutes": {
+            "type": "integer"
+          },
+          "status": {
+            "type": "string"
+          },
+          "plan_version": {
+            "type": "integer"
+          },
+          "version": {
+            "type": "integer"
+          },
+          "active_action_id": {
+            "type": "integer"
+          },
+          "next_run_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "deadline": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "retry_count": {
+            "type": "integer"
+          },
+          "last_error": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "shop_id",
+          "product_id",
+          "sku_id",
+          "title",
+          "objective",
+          "source_kind",
+          "source_id",
+          "target_units",
+          "budget_max",
+          "observation_days",
+          "check_every_minutes",
+          "status",
+          "plan_version",
+          "version",
+          "active_action_id",
+          "next_run_at",
+          "deadline",
+          "retry_count",
+          "last_error",
+          "created_at",
+          "updated_at"
+        ]
+      },
+      "BusinessPlan": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "task_id": {
+            "type": "integer"
+          },
+          "version": {
+            "type": "integer"
+          },
+          "objective": {
+            "type": "string"
+          },
+          "steps": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "task_id",
+          "version",
+          "objective",
+          "steps",
+          "created_at"
+        ]
+      },
+      "BusinessAction": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "shop_id": {
+            "type": "integer"
+          },
+          "task_id": {
+            "type": "integer"
+          },
+          "plan_version": {
+            "type": "integer"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "product_id": {
+            "type": "integer"
+          },
+          "sku_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "quantity": {
+            "type": "integer"
+          },
+          "unit_cost": {
+            "type": "integer"
+          },
+          "sale_price": {
+            "type": "integer"
+          },
+          "assumed_sell_bps": {
+            "type": "integer"
+          },
+          "params_hash": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "shop_id",
+          "task_id",
+          "plan_version",
+          "kind",
+          "product_id",
+          "sku_id",
+          "quantity",
+          "unit_cost",
+          "sale_price",
+          "assumed_sell_bps",
+          "params_hash",
+          "status",
+          "created_at"
+        ]
+      },
+      "BusinessApproval": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "shop_id": {
+            "type": "integer"
+          },
+          "task_id": {
+            "type": "integer"
+          },
+          "action_id": {
+            "type": "integer"
+          },
+          "params_hash": {
+            "type": "string"
+          },
+          "profile_version": {
+            "type": "integer"
+          },
+          "approved_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "shop_id",
+          "task_id",
+          "action_id",
+          "params_hash",
+          "profile_version",
+          "approved_at",
+          "expires_at"
+        ]
+      },
+      "BusinessExecution": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "shop_id": {
+            "type": "integer"
+          },
+          "task_id": {
+            "type": "integer"
+          },
+          "action_id": {
+            "type": "integer"
+          },
+          "approval_id": {
+            "type": "integer"
+          },
+          "mode": {
+            "type": "string"
+          },
+          "params_hash": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "scenarios": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BusinessScenario"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "shop_id",
+          "task_id",
+          "action_id",
+          "approval_id",
+          "mode",
+          "params_hash",
+          "created_at",
+          "scenarios"
+        ]
+      },
+      "BusinessScenario": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "execution_id": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "sold_quantity": {
+            "type": "integer"
+          },
+          "purchase_cost": {
+            "type": "integer"
+          },
+          "revenue": {
+            "type": "integer"
+          },
+          "assumed_sold_gross_profit": {
+            "type": "integer"
+          },
+          "net_cash_recovery": {
+            "type": "integer"
+          },
+          "remaining_cost": {
+            "type": "integer"
+          },
+          "break_even_units": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "execution_id",
+          "name",
+          "sold_quantity",
+          "purchase_cost",
+          "revenue",
+          "assumed_sold_gross_profit",
+          "net_cash_recovery",
+          "remaining_cost",
+          "break_even_units"
+        ]
+      },
+      "BusinessObservation": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "shop_id": {
+            "type": "integer"
+          },
+          "task_id": {
+            "type": "integer"
+          },
+          "execution_id": {
+            "type": "integer"
+          },
+          "plan_version": {
+            "type": "integer"
+          },
+          "source": {
+            "type": "string"
+          },
+          "since": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "until": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "observed_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "sales_units": {
+            "type": "integer"
+          },
+          "stock": {
+            "type": "integer"
+          },
+          "target_reached": {
+            "type": "boolean"
+          },
+          "note": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "shop_id",
+          "task_id",
+          "execution_id",
+          "plan_version",
+          "source",
+          "since",
+          "until",
+          "observed_at",
+          "sales_units",
+          "stock",
+          "target_reached",
+          "note"
+        ]
+      },
+      "BudgetGate": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string"
+          },
+          "planned_cost": {
+            "type": "integer"
+          },
+          "effective_cap": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "profile_version": {
+            "type": "integer"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "planned_cost",
+          "effective_cap",
+          "profile_version",
+          "reason"
+        ]
+      },
+      "BusinessTaskDetail": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "shop_id": {
+            "type": "integer"
+          },
+          "product_id": {
+            "type": "integer"
+          },
+          "sku_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "objective": {
+            "type": "string"
+          },
+          "source_kind": {
+            "type": "string"
+          },
+          "source_id": {
+            "type": "integer"
+          },
+          "target_units": {
+            "type": "integer"
+          },
+          "budget_max": {
+            "type": "integer"
+          },
+          "observation_days": {
+            "type": "integer"
+          },
+          "check_every_minutes": {
+            "type": "integer"
+          },
+          "status": {
+            "type": "string"
+          },
+          "plan_version": {
+            "type": "integer"
+          },
+          "version": {
+            "type": "integer"
+          },
+          "active_action_id": {
+            "type": "integer"
+          },
+          "next_run_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "deadline": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "retry_count": {
+            "type": "integer"
+          },
+          "last_error": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "plans": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BusinessPlan"
+            }
+          },
+          "actions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BusinessAction"
+            }
+          },
+          "approvals": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BusinessApproval"
+            }
+          },
+          "executions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BusinessExecution"
+            }
+          },
+          "observations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BusinessObservation"
+            }
+          },
+          "observation_total": {
+            "type": "integer"
+          },
+          "budget_gate": {
+            "$ref": "#/components/schemas/BudgetGate"
+          }
+        },
+        "required": [
+          "id",
+          "shop_id",
+          "product_id",
+          "sku_id",
+          "title",
+          "objective",
+          "source_kind",
+          "source_id",
+          "target_units",
+          "budget_max",
+          "observation_days",
+          "check_every_minutes",
+          "status",
+          "plan_version",
+          "version",
+          "active_action_id",
+          "next_run_at",
+          "deadline",
+          "retry_count",
+          "last_error",
+          "created_at",
+          "updated_at",
+          "plans",
+          "actions",
+          "approvals",
+          "executions",
+          "observations",
+          "observation_total",
+          "budget_gate"
+        ]
+      },
+      "BusinessTaskInput": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "objective": {
+            "type": "string"
+          },
+          "product_id": {
+            "type": "integer"
+          },
+          "sku_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "target_units": {
+            "type": "integer"
+          },
+          "budget_max": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "observation_days": {
+            "type": "integer"
+          },
+          "check_every_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "quantity": {
+            "type": "integer"
+          },
+          "unit_cost": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sale_price": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "assumed_sell_bps": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "title",
+          "product_id",
+          "target_units",
+          "budget_max",
+          "observation_days",
+          "quantity",
+          "unit_cost",
+          "sale_price"
+        ],
+        "additionalProperties": false
+      },
+      "BusinessTaskPatch": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "status"
+        ],
+        "additionalProperties": false
+      },
+      "BusinessTaskReplan": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "objective": {
+            "type": "string"
+          },
+          "product_id": {
+            "type": "integer"
+          },
+          "sku_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "target_units": {
+            "type": "integer"
+          },
+          "budget_max": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "observation_days": {
+            "type": "integer"
+          },
+          "check_every_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "quantity": {
+            "type": "integer"
+          },
+          "unit_cost": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sale_price": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "assumed_sell_bps": {
+            "type": "integer"
+          },
+          "version": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "title",
+          "product_id",
+          "target_units",
+          "budget_max",
+          "observation_days",
+          "quantity",
+          "unit_cost",
+          "sale_price",
+          "version"
+        ],
+        "additionalProperties": false
+      },
+      "BusinessActionConfirm": {
+        "type": "object",
+        "properties": {
+          "task_version": {
+            "type": "integer"
+          },
+          "params_hash": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "task_version",
+          "params_hash"
+        ],
+        "additionalProperties": false
+      },
+      "RadarTopic": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "shop_id": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "keywords": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "source_name": {
+            "type": "string"
+          },
+          "source_url": {
+            "type": "string"
+          },
+          "metric_name": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "shop_id",
+          "name",
+          "keywords",
+          "source_name",
+          "source_url",
+          "metric_name",
+          "unit",
+          "created_at"
+        ]
+      },
+      "RadarTopicInput": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "keywords": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "source_name": {
+            "type": "string"
+          },
+          "source_url": {
+            "type": "string"
+          },
+          "metric_name": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "keywords",
+          "source_name",
+          "metric_name",
+          "unit"
+        ],
+        "additionalProperties": false
+      },
+      "RadarObservation": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "shop_id": {
+            "type": "integer"
+          },
+          "topic_id": {
+            "type": "integer"
+          },
+          "observed_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "value": {
+            "type": "number"
+          },
+          "source_url": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "source_mode": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "shop_id",
+          "topic_id",
+          "observed_at",
+          "value",
+          "source_url",
+          "note",
+          "source_mode",
+          "created_at"
+        ]
+      },
+      "RadarObservationInput": {
+        "type": "object",
+        "properties": {
+          "observed_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "source_url": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "observed_at",
+          "value"
+        ],
+        "additionalProperties": false
+      },
+      "TrendAnalysis": {
+        "type": "object",
+        "properties": {
+          "window_days": {
+            "type": "integer"
+          },
+          "start_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "end_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "previous_start_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "current_samples": {
+            "type": "integer"
+          },
+          "previous_samples": {
+            "type": "integer"
+          },
+          "current_mean": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "previous_mean": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "growth": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "z_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "eligible": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "window_days",
+          "start_at",
+          "end_at",
+          "previous_start_at",
+          "current_samples",
+          "previous_samples",
+          "current_mean",
+          "previous_mean",
+          "growth",
+          "z_score",
+          "status",
+          "reason",
+          "eligible"
+        ]
+      },
+      "RadarTopicDetail": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "shop_id": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "keywords": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "source_name": {
+            "type": "string"
+          },
+          "source_url": {
+            "type": "string"
+          },
+          "metric_name": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "observations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RadarObservation"
+            }
+          },
+          "analysis": {
+            "$ref": "#/components/schemas/TrendAnalysis"
+          }
+        },
+        "required": [
+          "id",
+          "shop_id",
+          "name",
+          "keywords",
+          "source_name",
+          "source_url",
+          "metric_name",
+          "unit",
+          "created_at",
+          "observations",
+          "analysis"
+        ]
+      },
+      "Opportunity": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "shop_id": {
+            "type": "integer"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "source_id": {
+            "type": "integer"
+          },
+          "product_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer"
+          },
+          "rule_version": {
+            "type": "string"
+          },
+          "match_reasons": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "signal_active": {
+            "type": "boolean"
+          },
+          "signal_summary": {
+            "type": "string"
+          },
+          "last_scanned_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "shop_id",
+          "kind",
+          "source_id",
+          "product_id",
+          "title",
+          "status",
+          "version",
+          "rule_version",
+          "match_reasons",
+          "signal_active",
+          "signal_summary",
+          "last_scanned_at",
+          "created_at",
+          "updated_at"
+        ]
+      },
+      "OpportunityEvidence": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "shop_id": {
+            "type": "integer"
+          },
+          "opportunity_id": {
+            "type": "integer"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "source_name": {
+            "type": "string"
+          },
+          "source_url": {
+            "type": "string"
+          },
+          "source_mode": {
+            "type": "string"
+          },
+          "observed_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "shop_id",
+          "opportunity_id",
+          "kind",
+          "text",
+          "source_name",
+          "source_url",
+          "source_mode",
+          "observed_at",
+          "created_at"
+        ]
+      },
+      "OpportunityEvidenceInput": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "source_name": {
+            "type": "string"
+          },
+          "source_url": {
+            "type": "string"
+          },
+          "observed_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "kind",
+          "text",
+          "observed_at"
+        ],
+        "additionalProperties": false
+      },
+      "OpportunityDetail": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "shop_id": {
+            "type": "integer"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "source_id": {
+            "type": "integer"
+          },
+          "product_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer"
+          },
+          "rule_version": {
+            "type": "string"
+          },
+          "match_reasons": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "signal_active": {
+            "type": "boolean"
+          },
+          "signal_summary": {
+            "type": "string"
+          },
+          "last_scanned_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OpportunityEvidence"
+            }
+          },
+          "evidence_total": {
+            "type": "integer"
+          },
+          "tasks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BusinessTask"
+            }
+          },
+          "store_profile": {
+            "$ref": "#/components/schemas/StoreProfileView"
+          }
+        },
+        "required": [
+          "id",
+          "shop_id",
+          "kind",
+          "source_id",
+          "product_id",
+          "title",
+          "status",
+          "version",
+          "rule_version",
+          "match_reasons",
+          "signal_active",
+          "signal_summary",
+          "last_scanned_at",
+          "created_at",
+          "updated_at",
+          "evidence",
+          "evidence_total",
+          "tasks",
+          "store_profile"
+        ]
+      },
+      "OpportunityPatch": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "status"
+        ],
+        "additionalProperties": false
+      },
+      "RadarScanResult": {
+        "type": "object",
+        "properties": {
+          "internal_candidates": {
+            "type": "integer"
+          },
+          "external_candidates": {
+            "type": "integer"
+          },
+          "unmatched_topics": {
+            "type": "integer"
+          },
+          "insufficient_topics": {
+            "type": "integer"
+          },
+          "scanned_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "rule_version": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "internal_candidates",
+          "external_candidates",
+          "unmatched_topics",
+          "insufficient_topics",
+          "scanned_at",
+          "rule_version"
+        ]
+      },
+      "EmptyInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {}
       }
     }
   }
