@@ -16,6 +16,7 @@ import { Button } from '@/components/ui/button'
 import { useBusinessModule } from '@/hooks/use-business-module'
 import { useChat } from '@/features/chat/use-chat'
 import { ChatMessages } from '@/features/chat/chat-messages'
+import { ConversationHistory } from '@/features/chat/conversation-history'
 import { CHAT_DEFAULT_WIDTH, CHAT_MIN_WIDTH, useWorkspaceStore } from '@/stores/workspace-store'
 
 interface ChatPanelProps {
@@ -161,7 +162,7 @@ export function ChatPanel({
           <span className="chat-header-icon">
             <Sparkles size={17} />
           </span>
-          <strong>经营助手@@</strong>
+          <strong>经营助手</strong>
           <span className={`connection-badge${chat.busy ? ' is-streaming' : ''}`}>
             {statusLabel}
           </span>
@@ -172,7 +173,7 @@ export function ChatPanel({
             size="icon"
             title="新建对话"
             aria-label="新建对话"
-            disabled={!draft && !chat.messages.length}
+            disabled={chat.historyLoading}
             onClick={() => {
               chat.clear()
               inputRef.current?.focus()
@@ -199,6 +200,10 @@ export function ChatPanel({
           </Button>
         </div>
       </header>
+      <ConversationHistory key={`${chat.scope}:${chat.conversationId ?? "new"}`} scope={chat.scope} selected={Number(chat.conversationId) || undefined} onSelect={chat.selectConversation} />
+      {chat.historyLoading && <p className="chat-footnote" role="status">正在恢复会话…</p>}
+      {chat.historyError && <div className="chat-investigation-context" role="alert"><span>{chat.historyError}</span><Button variant="ghost" size="sm" onClick={chat.reloadHistory}>重新读取</Button></div>}
+      {chat.hasMore && <Button variant="ghost" size="sm" onClick={chat.loadOlder}>加载更早的消息</Button>}
       <div className="chat-context">
         <span className="context-dot" />
         当前上下文<span>{module?.label ?? '工作空间'}</span>
@@ -211,6 +216,7 @@ export function ChatPanel({
           <Button variant="ghost" size="icon" aria-label="移除库存调查上下文" onClick={chat.clearInvestigation}><X size={14} /></Button>
         </div>
       )}
+      {chat.draftOpportunity && <div className="chat-investigation-context" role="status"><span>待发送的机会调查 · #{chat.draftOpportunity.id} {chat.draftOpportunity.title}；发送后查证并形成待审核建议。</span><Button variant="ghost" size="icon" aria-label="移除机会调查上下文" onClick={chat.clearInvestigation}><X size={14}/></Button></div>}
       {chat.messages.length ? (
         <ChatMessages messages={chat.messages} open={open} busy={chat.busy} onRetry={chat.retry} />
       ) : (
@@ -288,7 +294,7 @@ export function ChatPanel({
         </div>
         <p className="chat-footnote">
           {chat.messages.length
-            ? '对话保留在当前页面，刷新后清空。'
+            ? '对话与查询依据已保存，可从历史会话恢复。'
             : '发送前可在工作区设置中配置聊天接口。'}
         </p>
         <span className="sr-only" role="status">

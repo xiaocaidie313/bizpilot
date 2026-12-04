@@ -23,6 +23,7 @@ import { positiveId } from '@/lib/format'
 import { ModulePage } from '@/features/workspace/module-page'
 import { ChatSettings } from '@/features/chat/chat-settings'
 import { StoreProfileCard } from './store-profile-card'
+import { StoreMemories } from './store-memories'
 
 export function SettingsPage() {
   const apiBase = useConnectionStore((s) => s.apiBase)
@@ -95,6 +96,7 @@ export function SettingsPage() {
         </ResourceView>
       </BusinessCard>
       <StoreProfileCard />
+      <StoreMemories />
       <ChatSettings />
       <ModulePage moduleId="settings" embedded />
       {choosing && (

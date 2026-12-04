@@ -42,6 +42,16 @@ export function decodeChatEvent(frame: SseEvent): ChatStreamEvent[] {
       payload.conversationId,
   )
   if (id !== undefined) result.push({ type: 'conversation', id })
+  if (kind === 'run_started') {
+    const runID = Number(payload.run_id)
+    if (!Number.isSafeInteger(runID) || runID < 1) throw new ChatStreamError('运行编号无效。', 'INVALID_EVENT')
+    result.push({ type: 'run', id: runID, status: String(payload.status ?? 'running') })
+    return result
+  }
+  if (kind === 'run_finished') {
+    result.push({ type: 'run', id: Number(payload.run_id), status: 'completed' })
+    return result
+  }
 
   if (['tool_start', 'tool_result', 'tool_error'].includes(kind)) {
     const callId = text(payload.call_id)

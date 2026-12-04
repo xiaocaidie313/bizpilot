@@ -7,6 +7,11 @@ export interface ChatContext {
   module: string
   path: string
   inventory_signal?: InventoryInvestigationContext
+  selected_product_id?: number
+  selected_opportunity_id?: number
+  selected_task_id?: number
+  date_range?: { start: string; end: string }
+  filters?: Record<string, string>
 }
 export interface InventoryInvestigationContext {
   product_id: number
@@ -14,8 +19,11 @@ export interface InventoryInvestigationContext {
   threshold: number
 }
 export interface ChatPayload {
-  stream: true
-  messages: { role: 'user' | 'assistant'; content: string }[]
+  stream?: true
+  messages?: { role: 'user' | 'assistant'; content: string }[]
+  message?: string
+  client_request_id?: string
+  retry_of_run_id?: number
   context: ChatContext
   conversation_id?: ConversationId
 }
@@ -35,6 +43,9 @@ export interface ChatMessage {
   error?: { message: string; code?: string; requestId?: string }
   progress?: string
   tools?: ToolExecution[]
+  runId?: number
+  seq?: number
+  audit?: { model: string; modelRequests: number; toolExecutions: number; promptTokens: number | null; completionTokens: number | null }
 }
 export interface ToolExecution {
   id: string
@@ -50,10 +61,17 @@ export interface ChatSession {
   messages: ChatMessage[]
   conversationId?: ConversationId
   activeMessageId?: string
+  activeRunId?: number
+  historyLoading?: boolean
+  historyError?: string
+  hasMore?: boolean
+  oldestSeq?: number
   retryRequest?: ChatRequest
   draftInvestigation?: { context: InventoryInvestigationContext; productTitle: string }
+  draftOpportunity?: {id:number;title:string}
 }
 export type ChatStreamEvent =
+  | { type: 'run'; id: number; status: string }
   | { type: 'delta'; text: string }
   | { type: 'replace'; text: string }
   | { type: 'conversation'; id: ConversationId }

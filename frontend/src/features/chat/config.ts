@@ -1,6 +1,6 @@
-export const DEFAULT_CHAT_ENDPOINT = 'shops/{shop_id}/chat/stream'
-export function resolveChatUrl(endpoint: string, apiBase: string, shopId: number, origin: string) {
-  const path = endpoint.trim().replaceAll('{shop_id}', encodeURIComponent(String(shopId)))
+export const DEFAULT_CHAT_ENDPOINT = 'shops/{shop_id}/conversations/{conversation_id}/chat'
+export function resolveChatUrl(endpoint: string, apiBase: string, shopId: number, origin: string, conversationId?: number) {
+  const path = endpoint.trim().replaceAll('{shop_id}', encodeURIComponent(String(shopId))).replaceAll('{conversation_id}', encodeURIComponent(String(conversationId ?? 0)))
   if (!path) throw new Error('请填写聊天接口地址。')
   if (/^[a-z][a-z\d+.-]*:/i.test(path) && !/^https?:\/\//i.test(path))
     throw new Error('聊天接口只支持 HTTP 或 HTTPS。')

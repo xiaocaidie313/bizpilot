@@ -3,6 +3,7 @@ import { LoaderCircle, RotateCcw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import type { ChatMessage } from './types'
 import { ToolEvidence } from './tool-evidence'
+import { MarkdownMessage } from './markdown-message'
 
 export function ChatMessages({
   messages,
@@ -32,6 +33,11 @@ export function ChatMessages({
       role="log"
       aria-label="对话消息"
       aria-live="off"
+      onLoadCapture={() => {
+        // Markdown images can gain height after the final text update.
+        const element = body.current
+        if (open && pinned.current && element) element.scrollTop = element.scrollHeight
+      }}
       onScroll={() => {
         const element = body.current
         if (element)
@@ -53,7 +59,13 @@ export function ChatMessages({
               <span>{message.contextLabel}</span>
             </div>
             {!!message.tools?.length && <ToolEvidence tools={message.tools} />}
-            {message.content && <div className="chat-message-content">{message.content}</div>}
+            {message.audit && <details className="chat-run-audit"><summary>运行记录 #{message.runId}</summary><p>模型 {message.audit.model} · 请求 {message.audit.modelRequests} 次 · 工具 {message.audit.toolExecutions} 次</p><p>供应商报告输入 / 输出 token：{message.audit.promptTokens ?? '未提供'} / {message.audit.completionTokens ?? '未提供'}</p></details>}
+            {message.content &&
+              (message.role === 'assistant' ? (
+                <MarkdownMessage content={message.content} />
+              ) : (
+                <div className="chat-message-content">{message.content}</div>
+              ))}
             {pending && (
               <div className="chat-message-progress">
                 <LoaderCircle size={13} className="chat-spinner" />

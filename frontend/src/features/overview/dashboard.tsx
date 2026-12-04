@@ -1,8 +1,18 @@
 import { formStrings } from '@/lib/business-helpers'
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useMemo, useState, useEffect } from 'react'
 import type { FormEvent } from 'react'
 import type { EChartsOption } from 'echarts'
-import { Download, RefreshCw } from 'lucide-react'
+import {
+  ArrowDownRight,
+  ArrowUpRight,
+  ChartNoAxesCombined,
+  Download,
+  RefreshCw,
+  ShoppingBag,
+  UsersRound,
+  WalletCards,
+} from 'lucide-react'
+import type { LucideIcon } from 'lucide-react'
 import { Link, useNavigate } from 'react-router'
 import { api } from '@/api/business'
 import type { MetricValues } from '@/api/types'
@@ -21,6 +31,8 @@ import { useConnectionStore } from '@/stores/connection-store'
 import { dateTime, money, number, percent, presetRange, rangeQuery } from '@/lib/format'
 import { InventorySignals } from '@/features/inventory/inventory-signals'
 import { prepareInventoryInvestigation } from '@/features/chat/inventory-investigation'
+import { chartTheme } from '@/lib/chart-theme'
+import { usePageContextStore } from '@/stores/page-context-store'
 
 export function Dashboard({ salesOnly = false }: { salesOnly?: boolean }) {
   const shop = useConnectionStore((s) => s.shopId)
@@ -31,6 +43,7 @@ export function Dashboard({ salesOnly = false }: { salesOnly?: boolean }) {
   const [group, setGroup] = useState('day')
   const [rankSort, setRankSort] = useState('sales_amount')
   const query = useMemo(() => rangeQuery(range.start, range.end), [range])
+  useEffect(() => { const scope = `${shop}:${salesOnly ? '/sales' : '/overview'}`; const q = rangeQuery(range.start, range.end); usePageContextStore.getState().set(scope, { date_range: { start: q.start_at as string, end: q.end_at as string }, filters: { group_by: group, metric } }); return () => usePageContextStore.getState().set(scope) }, [shop, salesOnly, range, group, metric])
   const overview = useApiResource(
     useCallback(
       (signal: AbortSignal) => api.overview(shop, { ...query, compare: 'previous_period' }, signal),
@@ -54,68 +67,71 @@ export function Dashboard({ salesOnly = false }: { salesOnly?: boolean }) {
     useCallback((signal: AbortSignal) => api.inventorySummary(shop, signal), [shop]),
   )
   const option = useMemo<EChartsOption>(
-    () => ({
-      animationDuration: 300,
-      textStyle: { fontFamily: 'Geist Variable, Microsoft YaHei, sans-serif' },
-      grid: {
-        top: 20,
-        left: 8,
-        right: 15,
-        bottom: 8,
-        outerBoundsMode: 'same',
-        outerBoundsContain: 'axisLabel',
-      },
-      tooltip: {
-        trigger: 'axis',
-        valueFormatter: (value) =>
-          metric === 'sales_amount' ? money(Number(value)) : `${value} 单`,
-      },
-      xAxis: {
-        type: 'category',
-        boundaryGap: false,
-        data: (trend.data ?? []).map((row) => {
-          const date = new Date(row.bucket_start)
-          return Number.isNaN(date.valueOf())
-            ? row.bucket_start
-            : new Intl.DateTimeFormat('zh-CN', {
-                timeZone: 'Asia/Shanghai',
-                month: '2-digit',
-                day: '2-digit',
-              }).format(date)
-        }),
-        axisTick: { show: false },
-        axisLine: { show: false },
-        axisLabel: { color: '#8490a4', margin: 16 },
-      },
-      yAxis: {
-        type: 'value',
-        axisLabel: {
-          color: '#8490a4',
-          formatter: (value: number) =>
-            metric === 'sales_amount' ? String(value / 100) : String(value),
+    () => {
+      const theme = chartTheme()
+      return {
+        animationDuration: 300,
+        textStyle: { fontFamily: 'Geist Variable, Microsoft YaHei, sans-serif' },
+        grid: {
+          top: 20,
+          left: 8,
+          right: 15,
+          bottom: 8,
+          outerBoundsMode: 'same',
+          outerBoundsContain: 'axisLabel',
         },
-        splitLine: { lineStyle: { color: '#edf0f5', type: 'dashed' } },
-      },
-      series: [
-        {
-          name: metric === 'sales_amount' ? '成交额（元）' : '成交订单数',
-          type: 'line',
-          smooth: 0.3,
-          showSymbol: false,
-          data: (trend.data ?? []).map((row) => row[metric]),
-          lineStyle: { width: 3, color: '#4975ed' },
-          itemStyle: { color: '#4975ed' },
-          areaStyle: { color: 'rgba(73,117,237,.08)' },
+        tooltip: {
+          trigger: 'axis',
+          valueFormatter: (value) =>
+            metric === 'sales_amount' ? money(Number(value)) : `${value} 单`,
         },
-      ],
-    }),
+        xAxis: {
+          type: 'category',
+          boundaryGap: false,
+          data: (trend.data ?? []).map((row) => {
+            const date = new Date(row.bucket_start)
+            return Number.isNaN(date.valueOf())
+              ? row.bucket_start
+              : new Intl.DateTimeFormat('zh-CN', {
+                  timeZone: 'Asia/Shanghai',
+                  month: '2-digit',
+                  day: '2-digit',
+                }).format(date)
+          }),
+          axisTick: { show: false },
+          axisLine: { show: false },
+          axisLabel: { color: theme.muted, margin: 16 },
+        },
+        yAxis: {
+          type: 'value',
+          axisLabel: {
+            color: theme.muted,
+            formatter: (value: number) =>
+              metric === 'sales_amount' ? String(value / 100) : String(value),
+          },
+          splitLine: { lineStyle: { color: theme.border, type: 'dashed' } },
+        },
+        series: [
+          {
+            name: metric === 'sales_amount' ? '成交额（元）' : '成交订单数',
+            type: 'line',
+            smooth: 0.3,
+            showSymbol: false,
+            data: (trend.data ?? []).map((row) => row[metric]),
+            lineStyle: { width: 3, color: theme.current },
+            itemStyle: { color: theme.current },
+            areaStyle: { color: theme.area, opacity: 0.65 },
+          },
+        ],
+        }
+    },
     [trend.data, metric],
   )
-  const metrics: { key: keyof MetricValues; label: string; currency?: boolean }[] = [
-    { key: 'sales_amount', label: '成交额', currency: true },
-    { key: 'order_count', label: '成交订单数' },
-    { key: 'customer_count', label: '成交客户数' },
-    { key: 'average_order_value', label: '客单价', currency: true },
+  const metrics: { key: keyof MetricValues; label: string; currency?: boolean; icon: LucideIcon }[] = [
+    { key: 'sales_amount', label: '成交额', currency: true, icon: ChartNoAxesCombined },
+    { key: 'order_count', label: '成交订单数', icon: ShoppingBag },
+    { key: 'customer_count', label: '成交客户数', icon: UsersRound },
+    { key: 'average_order_value', label: '客单价', currency: true, icon: WalletCards },
   ]
   const applyRange = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -194,15 +210,23 @@ export function Dashboard({ salesOnly = false }: { salesOnly?: boolean }) {
                 {metrics.map((item) => {
                   const rate = data.comparison?.[item.key]?.growth_rate
                   const previous = data.previous?.[item.key]
+                  const MetricIcon = item.icon
                   return (
                     <div key={item.key}>
-                      <span>{item.label}</span>
+                      <div className="overview-stat-heading">
+                        <span>{item.label}</span>
+                        <i className="overview-stat-icon" aria-hidden="true">
+                          <MetricIcon size={17} strokeWidth={1.9} />
+                        </i>
+                      </div>
                       <strong>
                         {item.currency
                           ? money(data.current[item.key])
                           : number(data.current[item.key])}
                       </strong>
-                      <small>
+                      <small data-trend={rate == null || rate === 0 ? undefined : rate > 0 ? 'up' : 'down'}>
+                        {rate != null && rate > 0 && <ArrowUpRight size={14} aria-hidden="true" />}
+                        {rate != null && rate < 0 && <ArrowDownRight size={14} aria-hidden="true" />}
                         {rate != null
                           ? `${rate > 0 ? '+' : ''}${percent(rate / 100)} 较上一周期`
                           : previous === 0

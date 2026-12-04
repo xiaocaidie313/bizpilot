@@ -1,5 +1,5 @@
 import { formStrings, useListParams } from '@/lib/business-helpers'
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useMemo, useState, useEffect } from 'react'
 import type { FormEvent } from 'react'
 import { Plus, RefreshCw } from 'lucide-react'
 import { api } from '@/api/business'
@@ -26,11 +26,15 @@ import { InventorySignals } from '@/features/inventory/inventory-signals'
 import { SKUFields } from './sku-fields'
 import { SKUDetail } from './sku-detail'
 import { ProductMetricsWorkspace } from './product-metrics'
+import { usePageContextStore } from '@/stores/page-context-store'
 import { prepareInventoryInvestigation } from '@/features/chat/inventory-investigation'
 
 export function ProductsPage() {
   const shop = useConnectionStore((s) => s.shopId)
   const { params, page, pageSize, update } = useListParams()
+  const contextScope = `${shop}:/products`
+  const analysisContext = usePageContextStore(s => s.contexts[contextScope])
+  useEffect(() => () => usePageContextStore.getState().set(contextScope), [contextScope])
   const [editing, setEditing] = useState<Product | 'new' | null>(null)
   const [detail, setDetail] = useState<number | null>(null)
   const [adjusting, setAdjusting] = useState<Product | null>(null)
@@ -84,6 +88,7 @@ export function ProductsPage() {
           新增商品
         </Button>
       </PageHeader>
+      {analysisContext?.selected_product_id && <p className="form-hint" role="status">助手当前商品对象：#{analysisContext.selected_product_id}；可在详情关闭后继续询问此商品。<Button variant="ghost" size="sm" onClick={() => usePageContextStore.getState().set(contextScope, { ...analysisContext, selected_product_id: undefined })}>清除分析对象</Button></p>}
       <div className="business-tabs">
         <button
           type="button"
@@ -198,7 +203,7 @@ export function ProductsPage() {
                         key: 'title',
                         label: '商品名称',
                         render: (p) => (
-                          <button className="text-link" onClick={() => setDetail(p.id)}>
+                          <button className="text-link" onClick={() => { usePageContextStore.getState().set(contextScope, { ...usePageContextStore.getState().contexts[contextScope], selected_product_id: p.id }); setDetail(p.id) }}>
                             {p.title || '未提供名称'}
                           </button>
                         ),

@@ -11,6 +11,7 @@ import { SettingsPage } from '@/features/settings/settings-page'
 import { PurchasesPage } from '@/features/purchases/purchases-page'
 import { TasksPage } from '@/features/tasks/tasks-page'
 import { RadarPage } from '@/features/radar/radar-page'
+import { DecisionsPage } from '@/features/decisions/decisions-page'
 import { NotFoundPage } from '@/features/workspace/not-found-page'
 
 export function AppRoutes() {
@@ -25,6 +26,8 @@ export function AppRoutes() {
             element={
               module.id === 'overview' || module.id === 'sales' ? (
                 <Dashboard key={module.id} salesOnly={module.id === 'sales'} />
+              ) : module.id === 'decisions' ? (
+                <DecisionsPage />
               ) : module.id === 'radar' ? (
                 <RadarPage />
               ) : module.id === 'tasks' ? (

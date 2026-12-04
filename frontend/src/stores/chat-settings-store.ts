@@ -21,7 +21,7 @@ export const useChatSettingsStore = create<ChatSettings>()(
       ...defaults,
       save: (values) =>
         set({
-          endpoint: values.endpoint.trim(),
+          endpoint: values.endpoint.trim() === 'shops/{shop_id}/chat/stream' ? DEFAULT_CHAT_ENDPOINT : values.endpoint.trim(),
           connectTimeoutSeconds: validateChatTimeout(values.connectTimeoutSeconds),
           idleTimeoutSeconds: validateChatTimeout(values.idleTimeoutSeconds),
         }),
@@ -39,7 +39,7 @@ export const useChatSettingsStore = create<ChatSettings>()(
           ...current,
           endpoint:
             typeof value?.endpoint === 'string' && value.endpoint.trim()
-              ? value.endpoint.trim()
+              ? value.endpoint.trim() === 'shops/{shop_id}/chat/stream' ? DEFAULT_CHAT_ENDPOINT : value.endpoint.trim()
               : defaults.endpoint,
           connectTimeoutSeconds:
             Number.isInteger(value?.connectTimeoutSeconds) &&

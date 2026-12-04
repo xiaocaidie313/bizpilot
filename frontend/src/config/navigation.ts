@@ -10,6 +10,7 @@ import {
   Truck,
   ClipboardList,
   Radar,
+  ListChecks,
 } from 'lucide-react'
 
 export const businessNavigation = [
@@ -62,6 +63,7 @@ export const businessNavigation = [
     icon: Radar,
     description: '对照店铺经营与来源证据，发现并验证机会。',
   },
+  { id: 'decisions', path: '/decisions', label: '经营决策', icon: ListChecks, description: '审核建议、记录行动、评估结果并保留历史反馈。' },
   {
     id: 'reviews',
     path: '/reviews',

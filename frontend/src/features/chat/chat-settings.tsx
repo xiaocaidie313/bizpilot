@@ -49,7 +49,7 @@ export function ChatSettings() {
         </label>
         <p className="form-hint">
           支持接口根地址下的相对路径、以 / 开头的路径或完整 HTTP / HTTPS 地址。{'{shop_id}'}{' '}
-          会替换成当前店铺 ID。
+          会替换成当前店铺 ID，{'{conversation_id}'} 会替换成所选历史会话 ID。
         </p>
         <div className="form-grid">
           <label>
@@ -78,7 +78,7 @@ export function ChatSettings() {
           </label>
         </div>
         <p className="form-hint">
-          切换聊天接口、店铺或接口根地址会停止当前回复，并切换到对应会话。聊天内容仅保留在本次页面内存中。
+          切换聊天接口、店铺或接口根地址会停止当前回复，并切换到对应会话。对话和查询记录保存在服务端，刷新后可从历史会话恢复。
         </p>
         <ErrorNotice error={error} />
         {saved && (

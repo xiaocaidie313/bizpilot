@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { api } from '@/api/business'
-import type { OpportunityDetail, RadarTopicDetail } from '@/api/types'
+import type { Opportunity, OpportunityDetail, RadarTopicDetail } from '@/api/types'
 import { BusinessCard, DataTable, ErrorNotice, Modal, PageHeader, Pager, ResourceView, SubmitButton } from '@/components/business/common'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -12,6 +12,7 @@ import { formStrings, useListParams } from '@/lib/business-helpers'
 import { dateTime, money } from '@/lib/format'
 import { opportunityKinds, opportunityLabels, sourceModes } from '@/lib/radar'
 import { useConnectionStore } from '@/stores/connection-store'
+import { prepareOpportunityInvestigation } from '@/features/chat/opportunity-investigation'
 import { BusinessTaskForm } from '@/features/tasks/tasks-page'
 
 export function RadarPage() {
@@ -56,7 +57,7 @@ export function RadarPage() {
     ]} />}</ResourceView></BusinessCard>}
     {creating && <Modal open wide title="添加观察主题" onClose={() => setCreating(false)}><TopicForm onDone={id => { setCreating(false); update({ view: 'topics', topic_id: id, page: 1 }) }} /></Modal>}
     {topic > 0 && <Modal open wide title="趋势观测与来源" onClose={() => update({ topic_id: '', page })}><TopicDetail id={topic} /></Modal>}
-    {selected > 0 && <Modal open wide title="机会依据与验证" onClose={() => update({ opportunity_id: '', page })}><OpportunityDetailView id={selected} /></Modal>}
+    {selected > 0 && <Modal open wide title="机会依据与验证" onClose={() => update({ opportunity_id: '', page })}><OpportunityDetailView id={selected} onInvestigate={o=>{prepareOpportunityInvestigation(o);update({opportunity_id:'',page})}} /></Modal>}
   </div>
 }
 
@@ -107,15 +108,15 @@ function TrendChart({ topic }: { topic: RadarTopicDetail }) {
   if (!topic.observations.length) return <p className="form-hint">还没有观测，先记录来源数据。</p>
   const rows = topic.observations; const max = Math.max(1, ...rows.map(o => o.value)); const start = new Date(rows[0].observed_at).getTime(); const span = Math.max(86400000, new Date(rows[rows.length - 1].observed_at).getTime() - start)
   const points = rows.map(o => `${20 + (new Date(o.observed_at).getTime() - start) / span * 560},${130 - o.value / max * 110}`).join(' ')
-  return <figure className="radar-chart"><svg viewBox="0 0 600 155" role="img" aria-label={`${topic.name}每日${topic.metric_name}观测折线，详细数值见观测记录表`}><path d="M20 15V130H580" fill="none" stroke="currentColor" opacity=".2" /><polyline points={points} fill="none" stroke="var(--primary, #317365)" strokeWidth="3" />{rows.map(o => <circle key={o.id} cx={20 + (new Date(o.observed_at).getTime() - start) / span * 560} cy={130 - o.value / max * 110} r="4" fill="currentColor"><title>{dateTime(o.observed_at)}：{o.value}{topic.unit}</title></circle>)}</svg><figcaption>{topic.metric_name} · {topic.unit}，按实际观测日期间隔绘制；缺失日期未补值。</figcaption></figure>
+  return <figure className="radar-chart"><svg viewBox="0 0 600 155" role="img" aria-label={`${topic.name}每日${topic.metric_name}观测折线，详细数值见观测记录表`}><path d="M20 15V130H580" fill="none" stroke="currentColor" opacity=".2" /><polyline points={points} fill="none" stroke="var(--chart-1)" strokeWidth="3" />{rows.map(o => <circle key={o.id} cx={20 + (new Date(o.observed_at).getTime() - start) / span * 560} cy={130 - o.value / max * 110} r="4" fill="currentColor"><title>{dateTime(o.observed_at)}：{o.value}{topic.unit}</title></circle>)}</svg><figcaption>{topic.metric_name} · {topic.unit}，按实际观测日期间隔绘制；缺失日期未补值。</figcaption></figure>
 }
 
-function OpportunityDetailView({ id }: { id: number }) {
+function OpportunityDetailView({ id, onInvestigate }: { id: number; onInvestigate: (o:Opportunity)=>void }) {
   const shop = useConnectionStore(s => s.shopId)
   const r = useApiResource(useCallback(signal => api.opportunity(shop, id, signal), [shop, id]))
-  return <ResourceView resource={r}>{o => <OpportunityContents opportunity={o} />}</ResourceView>
+  return <ResourceView resource={r}>{o => <OpportunityContents opportunity={o} onInvestigate={onInvestigate} />}</ResourceView>
 }
-function OpportunityContents({ opportunity: o }: { opportunity: OpportunityDetail }) {
+function OpportunityContents({ opportunity: o, onInvestigate }: { opportunity: OpportunityDetail; onInvestigate: (o:Opportunity)=>void }) {
   const shop = useConnectionStore(s => s.shopId); const m = useApiMutation(); const key = useIdempotencyKey(); const [creating, setCreating] = useState(false); const navigate = useNavigate()
   const changeStatus = async (status: string) => { const r = await m.run(() => api.patchOpportunity(shop, o, status, key.get({ id: o.id, version: o.version, status }))); if (r.ok) key.reset() }
   if (creating) return <div className="business-form"><Button variant="outline" onClick={() => setCreating(false)}>返回机会依据</Button><BusinessTaskForm seed={{ title: `${o.title} · 小额验证`, productId: o.product_id, objective: '先核对来源与反证，观察本店实际成交验证需求。' }} submitOverride={(body, k) => api.opportunityToTask(shop, o.id, body, k)} onDone={id => navigate(`/tasks?task_id=${id}`)} /></div>
@@ -123,7 +124,7 @@ function OpportunityContents({ opportunity: o }: { opportunity: OpportunityDetai
   return <div className="business-form"><h3>{o.title}</h3><p>{opportunityKinds[o.kind]} · {opportunityLabels[o.status]} · {o.rule_version}</p><p>{o.signal_summary}</p>
     <p className="form-hint">{o.signal_active ? '最近扫描继续命中信号。' : '最近扫描未继续命中，请复查最新数据。'}扫描时间：{dateTime(o.last_scanned_at)}</p>
     <div className="radar-analysis"><strong>与本店的关联</strong>{o.match_reasons.map((r, i) => <p key={i}>{r}</p>)}<p>店主声明的有效试错上限：{o.store_profile.effective_trial_cap == null ? '未知，需补齐店铺画像后才能审批行动' : money(o.store_profile.effective_trial_cap)}</p><small>金额为店主声明，非银行余额；任务创建后审批和运行时重新检查。</small></div>
-    <div className="form-actions">{['watching', 'investigating', 'archived'].filter(s => s !== o.status).map(s => <Button key={s} variant="outline" disabled={m.pending} onClick={() => changeStatus(s)}>{opportunityLabels[s]}</Button>)}<Button disabled={o.status === 'archived' || active} onClick={() => setCreating(true)}>创建验证任务</Button></div><ErrorNotice error={m.error} />
+    <div className="form-actions"><Button variant="outline" disabled={m.pending} onClick={()=>m.run(async()=>onInvestigate(o))}>交给助手调查</Button>{['watching', 'investigating', 'archived'].filter(s => s !== o.status).map(s => <Button key={s} variant="outline" disabled={m.pending} onClick={() => changeStatus(s)}>{opportunityLabels[s]}</Button>)}<Button disabled={o.status === 'archived' || active} onClick={() => setCreating(true)}>创建验证任务</Button></div><ErrorNotice error={m.error} />
     <h4>来源证据与反证</h4><p className="form-hint">已保存 {o.evidence_total} 条，展示最近30条。外部手工来源未经自动核验，支持证据和反证需一起判断。</p>
     {o.evidence.map(e => <article className={`radar-evidence ${e.kind === 'counter' ? 'counter' : ''}`} key={e.id}><strong>{e.kind === 'counter' ? '反证 / 风险' : '支持依据'} · {sourceModes[e.source_mode] ?? e.source_mode}</strong><p>{e.text}</p><small>{e.source_name} · {dateTime(e.observed_at)}</small><SourceLink url={e.source_url} /></article>)}
     <EvidenceForm id={o.id} />
