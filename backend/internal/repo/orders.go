@@ -20,7 +20,7 @@ func (r *Repository) orderQuery(shop uint, f types.OrderFilter) *gorm.DB {
 	return q
 }
 func (r *Repository) ListOrders(shop uint, f types.OrderFilter, opt types.ListOptions) ([]types.Order, types.Pagination, error) {
-	return list[types.Order](r.orderQuery(shop, f).Preload("Items"), opt, map[string]string{"id": "id", "created_at": "created_at", "completed_at": "completed_at", "total_price": "total_price"})
+	return list[types.Order](r.orderQuery(shop, f).Preload("Items.CostSnapshot"), opt, map[string]string{"id": "id", "created_at": "created_at", "completed_at": "completed_at", "total_price": "total_price"})
 }
 func (r *Repository) GetOrder(shop, id uint, lock bool) (types.Order, error) {
 	q := r.db
@@ -28,7 +28,7 @@ func (r *Repository) GetOrder(shop, id uint, lock bool) (types.Order, error) {
 		q = q.Clauses(clause.Locking{Strength: "UPDATE"})
 	}
 	var o types.Order
-	err := q.Preload("Items", func(db *gorm.DB) *gorm.DB { return db.Order("product_id asc").Order("sku_id asc").Order("id asc") }).Where("shop_id = ?", shop).First(&o, id).Error
+	err := q.Preload("Items", func(db *gorm.DB) *gorm.DB { return db.Order("product_id asc").Order("sku_id asc").Order("id asc") }).Preload("Items.CostSnapshot").Where("shop_id = ?", shop).First(&o, id).Error
 	return o, normalize(err)
 }
 func (r *Repository) CreateOrder(o *types.Order) error {
@@ -79,7 +79,7 @@ func (r *Repository) completedQuery(shop uint, period types.TimeRange) *gorm.DB 
 func (r *Repository) CompletedOrders(shop uint, period types.TimeRange, items bool, customer uint) ([]types.Order, error) {
 	q := r.completedQuery(shop, period)
 	if items {
-		q = q.Preload("Items")
+		q = q.Preload("Items.CostSnapshot")
 	}
 	if customer != 0 {
 		q = q.Where("customer_id = ?", customer)

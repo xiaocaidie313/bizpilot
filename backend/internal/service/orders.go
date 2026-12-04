@@ -15,6 +15,9 @@ func adjustStock(tx *repo.Repository, shop, product uint, delta int, reason, sou
 	return adjustStockSKU(tx, shop, product, nil, delta, reason, source, sourceID, note, deleted)
 }
 func adjustStockSKU(tx *repo.Repository, shop, product uint, skuID *uint, delta int, reason, source string, sourceID uint, note string, deleted bool) (*types.InventoryAdjustment, error) {
+	return adjustStockSKUWithCost(tx, shop, product, skuID, delta, reason, source, sourceID, note, deleted, stockCostInput{})
+}
+func adjustStockSKUWithCost(tx *repo.Repository, shop, product uint, skuID *uint, delta int, reason, source string, sourceID uint, note string, deleted bool, cost stockCostInput) (*types.InventoryAdjustment, error) {
 	p, err := tx.GetProduct(shop, product, true, deleted)
 	if err != nil {
 		return nil, err
@@ -29,12 +32,14 @@ func adjustStockSKU(tx *repo.Repository, shop, product uint, skuID *uint, delta 
 	if after > 1000000000 {
 		return nil, bad("库存超出有效范围")
 	}
+	before := p.Stock
 	var skuAfter *int
 	if skuID != nil {
 		sku, err := tx.GetSKU(shop, product, *skuID, true)
 		if err != nil {
 			return nil, err
 		}
+		before = sku.Stock
 		value := int64(sku.Stock) + int64(delta)
 		if value < 0 {
 			return nil, conflict("INSUFFICIENT_STOCK", "该颜色尺码库存不足")
@@ -52,7 +57,13 @@ func adjustStockSKU(tx *repo.Repository, shop, product uint, skuID *uint, delta 
 		return nil, err
 	}
 	v := types.InventoryAdjustment{ShopID: shop, ProductID: product, SKUID: skuID, SKUStockAfter: skuAfter, QuantityDelta: delta, StockAfter: int(after), Reason: reason, Source: source, SourceID: sourceID, Note: note}
-	return &v, tx.CreateAdjustment(&v)
+	if err = tx.CreateAdjustment(&v); err != nil {
+		return nil, err
+	}
+	if err = applyStockCost(tx, &v, before, cost); err != nil {
+		return nil, err
+	}
+	return &v, nil
 }
 func placeOrder(tx *repo.Repository, shop uint, in orderInput) (*types.Order, error) {
 	if in.CustomerID == 0 || len(in.Items) == 0 || len(in.Items) > 100 {
@@ -156,7 +167,7 @@ func placeOrder(tx *repo.Repository, shop uint, in orderInput) (*types.Order, er
 		if err = tx.CreateOrderItem(line); err != nil {
 			return nil, err
 		}
-		if _, err = adjustStockSKU(tx, shop, line.ProductID, line.SKUID, -line.Quantity, "sale", "order", order.ID, "", false); err != nil {
+		if _, err = adjustStockSKUWithCost(tx, shop, line.ProductID, line.SKUID, -line.Quantity, "sale", "order", order.ID, "", false, stockCostInput{SaleItem: line}); err != nil {
 			return nil, err
 		}
 	}
@@ -219,7 +230,7 @@ func (s *Service) PatchOrder(ctx context.Context, shop, id uint, in types.OrderP
 		}
 		if in.Status == types.Canceled || in.Status == types.Failed {
 			for _, item := range o.Items {
-				if _, e = adjustStockSKU(tx, o.ShopID, item.ProductID, item.SKUID, item.Quantity, "cancel", "cancellation", o.ID, "", true); e != nil {
+				if _, e = adjustStockSKUWithCost(tx, o.ShopID, item.ProductID, item.SKUID, item.Quantity, "cancel", "cancellation", o.ID, "", true, stockCostInput{RestoreItem: &item}); e != nil {
 					return nil, e
 				}
 			}
@@ -289,7 +300,7 @@ func (s *Service) CreateRefund(ctx context.Context, shop, id uint, in types.Refu
 		}
 		if in.Restock {
 			for _, item := range o.Items {
-				if _, e = adjustStockSKU(tx, o.ShopID, item.ProductID, item.SKUID, item.Quantity, "refund", "refund", v.ID, "", true); e != nil {
+				if _, e = adjustStockSKUWithCost(tx, o.ShopID, item.ProductID, item.SKUID, item.Quantity, "refund", "refund", v.ID, "", true, stockCostInput{RestoreItem: &item}); e != nil {
 					return nil, e
 				}
 			}

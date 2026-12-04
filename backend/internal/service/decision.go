@@ -52,7 +52,7 @@ func decisionHash(v types.DecisionProposal) string {
 	return hex.EncodeToString(sum[:])
 }
 func decisionMeta() types.Map {
-	return types.Map{"money_unit": "cent", "currency": "CNY", "approval_scope": "exact_proposal_hash", "execution_mode": "owner_records_action_only", "causality": "observations_not_proof_of_recommendation_effect", "cost_basis": "actual_sales_cost_unknown"}
+	return types.Map{"money_unit": "cent", "currency": "CNY", "approval_scope": "exact_proposal_hash", "execution_mode": "owner_records_action_only", "causality": "observations_not_proof_of_recommendation_effect", "cost_basis": "fifo_v1_when_traceable_unknown_preserved"}
 }
 func decisionProductSnapshot(tx *repo.Repository, shop, product uint, sku *uint, start, end time.Time) (types.Map, error) {
 	p, err := tx.GetProduct(shop, product, false, true)
@@ -88,7 +88,11 @@ func decisionProductSnapshot(tx *repo.Repository, shop, product uint, sku *uint,
 			}
 		}
 	}
-	return types.Map{"product_id": product, "sku_id": sku, "title": p.Title, "sales_units": units, "sales_amount": revenue, "net_sales_amount": nil, "sales_gross_profit": nil, "stock": stock, "stock_observed_at": time.Now(), "start_at": start, "end_at": end, "sales_basis": "completed_line_snapshots_before_refunds", "missing_fields": []string{"逐规格退款数量与金额归属", "实际销售成本"}}, nil
+	profit, err := profitSnapshot(tx, shop, types.TimeRange{Start: start, End: end}, product, sku)
+	if err != nil {
+		return nil, err
+	}
+	return types.Map{"product_id": product, "sku_id": sku, "title": p.Title, "sales_units": units, "sales_amount": revenue, "net_sales_amount": profit.NetSalesAmount, "sales_cost": profit.SalesCost, "known_sales_cost": profit.KnownSalesCost, "unknown_cost_units": profit.UnknownCostUnits, "sales_gross_profit": profit.GrossProfit, "profit_status": profit.Status, "stock": stock, "stock_observed_at": time.Now(), "start_at": start, "end_at": end, "sales_basis": "completed_line_snapshots_before_refunds", "profit_basis": "attributable_revenue_minus_fifo_cost_after_recorded_refunds", "missing_fields": profit.MissingFields}, nil
 }
 func saveDecisionSnapshot(tx *repo.Repository, d *types.DecisionRecord) error {
 	now := time.Now()
@@ -425,7 +429,7 @@ func (s *Service) EvaluateDecision(ctx context.Context, shop, id uint, in types.
 				outcome = "target_reached"
 			}
 		}
-		evaluation := types.Map{"outcome": outcome, "expected_units": d.ExpectedUnits, "observed_units": units, "observed_days": elapsed, "daily_units_change": rateChange, "baseline_units": baselineUnits, "baseline_days": d.EvaluationDays, "causality": "只报告同期变化，没有对照组，不能断言建议导致变化", "uncertainty": []string{"未控制促销、价格、季节性或其他行动", "退款未分配到规格，净收入与实际毛利未知"}, "owner_notes": in.OwnerNotes}
+		evaluation := types.Map{"outcome": outcome, "expected_units": d.ExpectedUnits, "observed_units": units, "observed_days": elapsed, "daily_units_change": rateChange, "baseline_units": baselineUnits, "baseline_days": d.EvaluationDays, "causality": "只报告同期变化，没有对照组，不能断言建议导致变化", "uncertainty": []string{"未控制促销、价格、季节性或其他行动", "成本覆盖和退款归属以本次结果为准；毛利不包含经营费用和税费"}, "owner_notes": in.OwnerNotes}
 		actualJSON, _ := json.Marshal(actual)
 		evaluationJSON, _ := json.Marshal(evaluation)
 		f := types.DecisionFeedback{ShopID: shop, DecisionID: d.ID, ActualOutcomeJSON: string(actualJSON), EvaluationJSON: string(evaluationJSON), OwnerNotes: strings.TrimSpace(in.OwnerNotes), Interim: interim}

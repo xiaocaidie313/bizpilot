@@ -25,8 +25,8 @@ func metricDefinitions() []types.MetricDefinition {
 		{Key: "registered_skus", Label: "已建档规格数", Unit: "个", Formula: "本款已建档SKU数", MissingPolicy: "未分规格商品为0，不代表无应售规格"},
 		{Key: "zero_stock_skus", Label: "已建档零库存规格数", Unit: "个", Formula: "已建档SKU中stock=0数量", MissingPolicy: "未建档尺码未知"},
 		{Key: "stock_cover_days", Label: "按近期销量折算可售天数", Unit: "天", Formula: "当前现货/近期日均成交件数", MissingPolicy: "日均为0返回null；不是断货日期预测"},
-		{Key: "inventory_cost", Label: "库存成本", Unit: "分", Formula: "待建立库存计价后计算", MissingPolicy: "当前返回null，不用采购进价反填旧库存"},
-		{Key: "sales_gross_profit", Label: "销售毛利", Unit: "分", Formula: "净销售额-销售成本", MissingPolicy: "缺少销售成本快照返回null"},
+		{Key: "inventory_cost", Label: "库存成本", Unit: "分", Formula: "专用inventory-cost接口按FIFO批次计算", MissingPolicy: "本指标列表不附成本，请查成本接口；未知现货不回填"},
+		{Key: "sales_gross_profit", Label: "销售毛利", Unit: "分", Formula: "净销售额-销售成本", MissingPolicy: "本指标列表不附毛利，请查analytics/profit；缺成本或收入归属时null"},
 		{Key: "growth_signal", Label: "增长信号", Unit: "规则", Formula: "上期≥5件、本期≥5件、销量增长率≥50%", MissingPolicy: "低基数不判增长；规则版本随响应返回"},
 		{Key: "slow_sales_signal", Label: "近期少销库存信号", Unit: "规则", Formula: "本期销量≤2且当前库存≥20件", MissingPolicy: "不是已知库龄或积压价值"},
 	}
@@ -166,7 +166,7 @@ func (s *Service) ProductMetrics(ctx context.Context, shop uint, q types.Query) 
 	return types.Response{Data: selected[start:end], Pagination: &page, Meta: types.Map{"window_days": days, "start_at": w.Start, "end_at": w.End, "previous_start_at": w.PreviousStart, "timezone": "Asia/Shanghai", "rule_version": businessRuleVersion, "money_unit": "cent", "currency": "CNY", "stock_basis": "current_on_hand", "revenue_basis": "completed_order_snapshots_before_refunds", "cover_basis": "historical_sales_equivalent_not_forecast", "cost_basis": "unknown"}}, nil
 }
 func (s *Service) metricTools(shop uint) []inventory.Tool {
-	return []inventory.Tool{{Name: "get_product_metrics", Label: "商品经营指标", Description: "读取本店商品等长窗口成交件数、成交额、增长率、当前现货、已建档零库存规格及规则信号。默认7天，最长30天；上期0增长率null，低基数不触发增长。可售天数仅按近期成交速度折算，不是断货预测；库存成本和销售毛利未知。", Parameters: toolSchema(`{"product_id":{"type":"integer","minimum":1},"window_days":{"type":"integer","minimum":1,"maximum":30}}`, "product_id"), Query: func(ctx context.Context, raw json.RawMessage) (json.RawMessage, error) {
+	return []inventory.Tool{{Name: "get_product_metrics", Label: "商品经营指标", Description: "读取本店商品等长窗口成交件数、成交额、增长率、当前现货、已建档零库存规格及规则信号。默认7天，最长30天；上期0增长率null，低基数不触发增长。可售天数仅按近期成交速度折算，不是断货预测；本工具不附成本，库存成本与毛利需另查专用成本接口。", Parameters: toolSchema(`{"product_id":{"type":"integer","minimum":1},"window_days":{"type":"integer","minimum":1,"maximum":30}}`, "product_id"), Query: func(ctx context.Context, raw json.RawMessage) (json.RawMessage, error) {
 		var in struct {
 			ProductID uint `json:"product_id"`
 			Days      *int `json:"window_days"`

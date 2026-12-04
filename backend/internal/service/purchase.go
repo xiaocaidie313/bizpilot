@@ -15,7 +15,7 @@ const maxPurchaseCost int64 = 1_000_000_000_000
 func purchaseMeta() types.Map {
 	meta := metadata()
 	meta["cost_basis"] = "purchase_order_snapshot"
-	meta["inventory_cost_basis"] = "not_calculated"
+	meta["inventory_cost_basis"] = "fifo_v1_for_new_receipts_unknown_opening_preserved"
 	meta["payment_status"] = "not_recorded"
 	return meta
 }
@@ -230,7 +230,7 @@ func (s *Service) ReceivePurchase(ctx context.Context, shop, id uint, m types.Mu
 			return nil, err
 		}
 		for _, item := range order.Items {
-			if _, err = adjustStockSKU(tx, shop, item.ProductID, item.SKUID, item.Quantity, "purchase_delivery", "purchase_receipt", receipt.ID, "采购到货入库", false); err != nil {
+			if _, err = adjustStockSKUWithCost(tx, shop, item.ProductID, item.SKUID, item.Quantity, "purchase_delivery", "purchase_receipt", receipt.ID, "采购到货入库", false, stockCostInput{UnitCost: &item.UnitCost, PurchaseItemID: &item.ID, PurchaseOrderID: &order.ID}); err != nil {
 				return nil, err
 			}
 		}

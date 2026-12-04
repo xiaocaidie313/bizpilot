@@ -230,6 +230,7 @@ func (s *Service) buildConversationContext(ctx context.Context, run types.AgentR
 func (s *Service) conversationTools(shop, conversation uint) []inventory.Tool {
 	tools := append(append(s.inventoryTools(shop), s.memoryTools(shop, conversation)...), s.analysisTools(shop)...)
 	tools = append(tools, s.decisionTools(shop, conversation)...)
+	tools = append(tools, s.costTools(shop)...)
 	return append(tools, inventory.Tool{Name: "get_conversation_history", Label: "读取本会话原始依据", Description: "按本会话消息编号读取完整原文，或按关键词检索历史消息。用于核对摘要中message_id、旧结论及工具依据；历史指标不代表当前库存。不能指定其他店铺或会话。", Parameters: toolSchema(`{"message_id":{"type":"integer","minimum":1},"keyword":{"type":"string","maxLength":100},"limit":{"type":"integer","minimum":1,"maximum":20}}`), Query: func(ctx context.Context, raw json.RawMessage) (json.RawMessage, error) {
 		var in struct {
 			ID      uint   `json:"message_id"`

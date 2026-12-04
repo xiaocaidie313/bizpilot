@@ -85,7 +85,7 @@ func TestPurchaseAgentFreshReadOnlyEvidence(t *testing.T) {
 			Data types.PurchaseOrder
 			Meta types.Map
 		}
-		if err := json.Unmarshal([]byte(last.Content), &result); err != nil || result.Data.Status != expected.Load().(types.PurchaseStatus) || len(result.Data.Items) != 2 || result.Data.Items[0].UnitCost != 8000 || result.Data.TotalCost != 41500 || result.Meta["inventory_cost_basis"] != "not_calculated" || result.Meta["payment_status"] != "not_recorded" {
+		if err := json.Unmarshal([]byte(last.Content), &result); err != nil || result.Data.Status != expected.Load().(types.PurchaseStatus) || len(result.Data.Items) != 2 || result.Data.Items[0].UnitCost != 8000 || result.Data.TotalCost != 41500 || result.Meta["inventory_cost_basis"] != "fifo_v1_for_new_receipts_unknown_opening_preserved" || result.Meta["payment_status"] != "not_recorded" {
 			t.Errorf("wrong or stale cost facts: %s", last.Content)
 		}
 		if expected.Load().(types.PurchaseStatus) == types.PurchaseReceived && result.Data.Receipt == nil {

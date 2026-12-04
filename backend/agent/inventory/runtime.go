@@ -228,6 +228,14 @@ draft是草稿，不算已下单或在途；ordered是店主登记已下单待�
 		instruction = strings.Replace(instruction, "本轮只能使用已注册的只读工具。", "本轮只能使用已注册工具；查询工具只读，草稿与记忆候选工具只能产生未确认记录。", 1)
 		instruction += "\n持久化经营助手另有草稿和记忆候选工具。可以按用户请求调用create_decision_draft保存待审核建议，或propose_store_memory提出待确认偏好。两者不能接受、批准或执行行动，不改变库存或现金。用户明确指定的商品/日期优先于页面默认。形成经营决策前结合get_opportunity（有关联机会时）、商品/销量、采购、店铺约束和get_decision_history收集本轮依据及反证，不把历史案例当当前授权。进价/售价/预算由店主填写并审核，未知金额不得编造。"
 	}
+	for _, definition := range tools {
+		if definition.Name != "get_inventory_cost" {
+			continue
+		}
+		instruction = strings.Replace(instruction, "旧库存成本、现有库存估值、销售成本和销售毛利保持未知，不能把售价减采购进价称为已实现毛利，也不能用最新进价回填全部库存成本。", "旧库存及无来源库存的成本保持未知。当前库存成本以get_inventory_cost为准，历史销售成本和毛利以get_profit_analysis返回的FIFO快照、退款及覆盖率为准；不能把售价减最新采购进价称为已实现毛利，也不能用最新进价回填全部库存成本。", 1)
+		instruction += "\n成本工具已接入。涉及商品补货、投入、盈利或成本时，先查get_inventory_cost，并按相同商品/规格和时间范围查get_profit_analysis；还需结合商品经营指标、店铺画像与在途采购。unknown_cost_units>0或sales_cost/gross_profit为null时明确说明覆盖不足，不用known_sales_cost冒充全量成本。latest_received_unit_cost仅是本系统跟踪后的最近到货进价，不是未来报价；没有可靠采购周期和标准尺码矩阵，不能承诺补货到达日或未建档尺码需求。整单退款回补冲回原成本，退款未回补保留成本；毛利未扣费用税费，不等于净利润。经营建议说明现货、在途、成本、预算、风险与缺口，草稿金额仍留给店主填写审核。"
+		break
+	}
 	return instruction
 }
 

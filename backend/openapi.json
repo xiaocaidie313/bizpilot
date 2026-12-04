@@ -9941,8 +9941,8 @@
     "/api/v1/shops/{shop_id}/analytics/profit": {
       "get": {
         "operationId": "getAnalyticsProfit",
-        "summary": "成交订单集合截至查询时退款、净销售；缺销售成本，毛利和毛利率null",
-        "description": "成交订单集合截至查询时退款、净销售；缺销售成本，毛利和毛利率null",
+        "summary": "成交订单集合截至查询时的净收入、FIFO销售成本、覆盖与毛利；部分未知返回null，未分摊混合订单优惠/退款时商品净额未知；毛利未扣费用税费。",
+        "description": "成交订单集合截至查询时的净收入、FIFO销售成本、覆盖与毛利；部分未知返回null，未分摊混合订单优惠/退款时商品净额未知；毛利未扣费用税费。",
         "parameters": [
           {
             "name": "shop_id",
@@ -9976,6 +9976,22 @@
               "type": "string",
               "default": "Asia/Shanghai"
             }
+          },
+          {
+            "name": "product_id",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "sku_id",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
           }
         ],
         "responses": {
@@ -9991,7 +10007,7 @@
                     {
                       "properties": {
                         "data": {
-                          "$ref": "#/components/schemas/ProfitAnalysis"
+                          "$ref": "#/components/schemas/ProfitSummary"
                         }
                       }
                     }
@@ -10172,6 +10188,289 @@
           },
           "409": {
             "description": "请求幂等、版本、运行状态或预算冲突"
+          }
+        }
+      }
+    },
+    "/api/v1/shops/{shop_id}/products/{product_id}/inventory-cost": {
+      "get": {
+        "operationId": "getProductsProductIdInventory-Cost",
+        "summary": "当前各规格FIFO库存成本、已知/未知数量及跟踪后最近入库进价；读操作不建账，未知开账不回填",
+        "description": "当前各规格FIFO库存成本、已知/未知数量及跟踪后最近入库进价；读操作不建账，未知开账不回填",
+        "parameters": [
+          {
+            "name": "shop_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "product_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "sku_id",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Envelope"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/ProductInventoryCost"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "参数无效"
+          },
+          "404": {
+            "description": "本店资源不存在"
+          },
+          "409": {
+            "description": "成本账户/批次与现货不一致，停止静默估算"
+          }
+        }
+      }
+    },
+    "/api/v1/shops/{shop_id}/products/{product_id}/cost-batches": {
+      "get": {
+        "operationId": "getProductsProductIdCost-Batches",
+        "summary": "本店商品成本批次、采购单/原批次来源，未发生切换后变动的旧现货可能没有批次行；分页字段为page/page_size，批次按最近入账排序，实际FIFO消耗按批次ID升序。",
+        "description": "本店商品成本批次、采购单/原批次来源，未发生切换后变动的旧现货可能没有批次行；分页字段为page/page_size，批次按最近入账排序，实际FIFO消耗按批次ID升序。",
+        "parameters": [
+          {
+            "name": "shop_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "product_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "sku_id",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "remaining_only",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": true
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Envelope"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/StockCostBatch"
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "参数无效"
+          },
+          "404": {
+            "description": "本店资源不存在"
+          },
+          "409": {
+            "description": "成本账户/批次与现货不一致，停止静默估算"
+          }
+        }
+      }
+    },
+    "/api/v1/shops/{shop_id}/orders/{order_id}/cost": {
+      "get": {
+        "operationId": "getOrdersOrderIdCost",
+        "summary": "原始成本快照与FIFO分摊、成交后确认成本及毛利；未成交不确认，整单回补冲回成本但保留原始快照",
+        "description": "原始成本快照与FIFO分摊、成交后确认成本及毛利；未成交不确认，整单回补冲回成本但保留原始快照",
+        "parameters": [
+          {
+            "name": "shop_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "order_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Envelope"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/OrderCostView"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "参数无效"
+          },
+          "404": {
+            "description": "本店资源不存在"
+          },
+          "409": {
+            "description": "成本账户/批次与现货不一致，停止静默估算"
+          }
+        }
+      }
+    },
+    "/api/v1/shops/{shop_id}/inventory-adjustments/{adjustment_id}/cost-allocations": {
+      "get": {
+        "operationId": "getInventory-AdjustmentsAdjustmentIdCost-Allocations",
+        "summary": "库存出库成本分摊，成本金额为绝对值，原数量方向见库存流水；入库无出库分摊",
+        "description": "库存出库成本分摊，成本金额为绝对值，原数量方向见库存流水；入库无出库分摊",
+        "parameters": [
+          {
+            "name": "shop_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "adjustment_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Envelope"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/StockCostAllocation"
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "参数无效"
+          },
+          "404": {
+            "description": "本店资源不存在"
+          },
+          "409": {
+            "description": "成本账户/批次与现货不一致，停止静默估算"
           }
         }
       }
@@ -10980,6 +11279,17 @@
           },
           "size": {
             "type": "string"
+          },
+          "cost_snapshot": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OrderItemCost"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "下单扣库存时的不可变成本快照，旧订单为null"
           }
         },
         "required": [],
@@ -11102,6 +11412,21 @@
             ],
             "minimum": 0,
             "description": "调整后该SKU库存；stock_after仍为调整后整款汇总。"
+          },
+          "cost_tracked": {
+            "type": "boolean"
+          },
+          "known_cost_amount": {
+            "type": "integer"
+          },
+          "unknown_cost_quantity": {
+            "type": "integer"
+          },
+          "cost_amount": {
+            "type": [
+              "integer",
+              "null"
+            ]
           }
         },
         "required": [],
@@ -15685,8 +16010,7 @@
         }
       },
       "ProfitAnalysis": {
-        "type": "object",
-        "additionalProperties": true
+        "$ref": "#/components/schemas/ProfitSummary"
       },
       "ReturnAnalysis": {
         "type": "object",
@@ -15698,6 +16022,683 @@
       },
       "StoreProfileView": {
         "$ref": "#/components/schemas/StoreProfile"
+      },
+      "StockCostAccount": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "shop_id": {
+            "type": "integer"
+          },
+          "product_id": {
+            "type": "integer"
+          },
+          "quantity": {
+            "type": "integer"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "shop_id",
+          "product_id",
+          "quantity",
+          "created_at"
+        ]
+      },
+      "StockCostBatch": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "account_id": {
+            "type": "integer"
+          },
+          "shop_id": {
+            "type": "integer"
+          },
+          "product_id": {
+            "type": "integer"
+          },
+          "sku_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "adjustment_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "origin_batch_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "order_item_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "purchase_item_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "purchase_order_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "quantity": {
+            "type": "integer"
+          },
+          "remaining_quantity": {
+            "type": "integer"
+          },
+          "unit_cost": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "source": {
+            "type": "string"
+          },
+          "source_id": {
+            "type": "integer"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "account_id",
+          "shop_id",
+          "product_id",
+          "sku_id",
+          "adjustment_id",
+          "origin_batch_id",
+          "order_item_id",
+          "purchase_item_id",
+          "purchase_order_id",
+          "quantity",
+          "remaining_quantity",
+          "unit_cost",
+          "source",
+          "source_id",
+          "created_at"
+        ]
+      },
+      "StockCostAllocation": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "shop_id": {
+            "type": "integer"
+          },
+          "adjustment_id": {
+            "type": "integer"
+          },
+          "batch_id": {
+            "type": "integer"
+          },
+          "order_item_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "quantity": {
+            "type": "integer"
+          },
+          "unit_cost": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cost_amount": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "shop_id",
+          "adjustment_id",
+          "batch_id",
+          "order_item_id",
+          "quantity",
+          "unit_cost",
+          "cost_amount",
+          "created_at"
+        ]
+      },
+      "OrderItemCost": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "shop_id": {
+            "type": "integer"
+          },
+          "order_item_id": {
+            "type": "integer"
+          },
+          "quantity": {
+            "type": "integer"
+          },
+          "known_quantity": {
+            "type": "integer"
+          },
+          "unknown_quantity": {
+            "type": "integer"
+          },
+          "known_cost_amount": {
+            "type": "integer"
+          },
+          "sales_cost": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "method": {
+            "type": "string"
+          },
+          "captured_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "shop_id",
+          "order_item_id",
+          "quantity",
+          "known_quantity",
+          "unknown_quantity",
+          "known_cost_amount",
+          "sales_cost",
+          "method",
+          "captured_at"
+        ]
+      },
+      "InventoryCostUnit": {
+        "type": "object",
+        "properties": {
+          "sku_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "color": {
+            "type": "string"
+          },
+          "size": {
+            "type": "string"
+          },
+          "stock": {
+            "type": "integer"
+          },
+          "known_quantity": {
+            "type": "integer"
+          },
+          "unknown_quantity": {
+            "type": "integer"
+          },
+          "known_inventory_cost": {
+            "type": "integer"
+          },
+          "inventory_cost": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "latest_received_unit_cost": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "sku_id",
+          "color",
+          "size",
+          "stock",
+          "known_quantity",
+          "unknown_quantity",
+          "known_inventory_cost",
+          "inventory_cost",
+          "latest_received_unit_cost",
+          "status"
+        ]
+      },
+      "ProductInventoryCost": {
+        "type": "object",
+        "properties": {
+          "product_id": {
+            "type": "integer"
+          },
+          "stock": {
+            "type": "integer"
+          },
+          "known_quantity": {
+            "type": "integer"
+          },
+          "unknown_quantity": {
+            "type": "integer"
+          },
+          "known_inventory_cost": {
+            "type": "integer"
+          },
+          "inventory_cost": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "method": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "units": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InventoryCostUnit"
+            }
+          }
+        },
+        "required": [
+          "product_id",
+          "stock",
+          "known_quantity",
+          "unknown_quantity",
+          "known_inventory_cost",
+          "inventory_cost",
+          "method",
+          "status",
+          "units"
+        ]
+      },
+      "OrderCostLine": {
+        "type": "object",
+        "properties": {
+          "order_item_id": {
+            "type": "integer"
+          },
+          "product_id": {
+            "type": "integer"
+          },
+          "sku_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "product_title": {
+            "type": "string"
+          },
+          "color": {
+            "type": "string"
+          },
+          "size": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "integer"
+          },
+          "snapshot": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OrderItemCost"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "allocations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StockCostAllocation"
+            }
+          }
+        },
+        "required": [
+          "order_item_id",
+          "product_id",
+          "sku_id",
+          "product_title",
+          "color",
+          "size",
+          "quantity",
+          "snapshot",
+          "allocations"
+        ]
+      },
+      "OrderCostView": {
+        "type": "object",
+        "properties": {
+          "order_id": {
+            "type": "integer"
+          },
+          "status": {
+            "type": "string"
+          },
+          "known_quantity": {
+            "type": "integer"
+          },
+          "unknown_quantity": {
+            "type": "integer"
+          },
+          "known_cost_amount": {
+            "type": "integer"
+          },
+          "original_sales_cost": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "recognized_sales_cost": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "net_sales_amount": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "gross_profit": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "restocked": {
+            "type": "boolean"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderCostLine"
+            }
+          }
+        },
+        "required": [
+          "order_id",
+          "status",
+          "known_quantity",
+          "unknown_quantity",
+          "known_cost_amount",
+          "original_sales_cost",
+          "recognized_sales_cost",
+          "net_sales_amount",
+          "gross_profit",
+          "restocked",
+          "items"
+        ]
+      },
+      "ProfitSummary": {
+        "type": "object",
+        "properties": {
+          "product_id": {
+            "type": "integer"
+          },
+          "sku_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sales_amount": {
+            "type": "integer"
+          },
+          "refund_amount": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "net_sales_amount": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sales_units": {
+            "type": "integer"
+          },
+          "retained_units": {
+            "type": "integer"
+          },
+          "known_cost_units": {
+            "type": "integer"
+          },
+          "unknown_cost_units": {
+            "type": "integer"
+          },
+          "missing_item_orders": {
+            "type": "integer"
+          },
+          "known_sales_cost": {
+            "type": "integer"
+          },
+          "sales_cost": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "gross_profit": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "gross_margin": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cost_coverage": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "order_count": {
+            "type": "integer"
+          },
+          "customer_count": {
+            "type": "integer"
+          },
+          "average_order_value": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "type": "string"
+          },
+          "missing_fields": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "sku_id",
+          "sales_amount",
+          "refund_amount",
+          "net_sales_amount",
+          "sales_units",
+          "retained_units",
+          "known_cost_units",
+          "unknown_cost_units",
+          "missing_item_orders",
+          "known_sales_cost",
+          "sales_cost",
+          "gross_profit",
+          "gross_margin",
+          "cost_coverage",
+          "order_count",
+          "customer_count",
+          "average_order_value",
+          "status",
+          "missing_fields"
+        ]
       }
     }
   }
