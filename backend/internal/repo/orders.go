@@ -28,7 +28,7 @@ func (r *Repository) GetOrder(shop, id uint, lock bool) (types.Order, error) {
 		q = q.Clauses(clause.Locking{Strength: "UPDATE"})
 	}
 	var o types.Order
-	err := q.Preload("Items", func(db *gorm.DB) *gorm.DB { return db.Order("product_id asc") }).Where("shop_id = ?", shop).First(&o, id).Error
+	err := q.Preload("Items", func(db *gorm.DB) *gorm.DB { return db.Order("product_id asc").Order("sku_id asc").Order("id asc") }).Where("shop_id = ?", shop).First(&o, id).Error
 	return o, normalize(err)
 }
 func (r *Repository) CreateOrder(o *types.Order) error {

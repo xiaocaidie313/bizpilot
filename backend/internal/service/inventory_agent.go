@@ -125,7 +125,7 @@ func toolInputError(err error) (json.RawMessage, error) { return toolResult(type
 // shop is captured from the validated route. Model arguments cannot select
 // another shop, write business data, or submit arbitrary SQL.
 func (s *Service) inventoryTools(shop uint) []inventory.Tool {
-	return []inventory.Tool{
+	return append([]inventory.Tool{
 		{Name: "get_store_profile", Label: "服装店画像与经营约束", Description: "读取本店最新目标客群、主营服装品类、风格、经营目标及店主填写的现金和试错约束。涉及选品、补货优先级、预算或经营建议前必须查询。金额为人民币分，null/空白为未知，0为明确零；规划可用额和试错上限只是人工声明推导值，不是实时账本或采购授权。", Parameters: toolSchema(`{}`), Query: func(ctx context.Context, raw json.RawMessage) (json.RawMessage, error) {
 			var in struct{}
 			if err := decodeToolInput(raw, &in); err != nil {
@@ -168,7 +168,7 @@ func (s *Service) inventoryTools(shop uint) []inventory.Tool {
 			}
 			return toolResult(s.ListProducts(ctx, shop, q))
 		}},
-		{Name: "get_product", Label: "商品详情", Description: "根据商品编号查询本店商品名称、价格和当前库存。", Parameters: toolSchema(`{"product_id":{"type":"integer","minimum":1}}`, "product_id"), Query: func(ctx context.Context, raw json.RawMessage) (json.RawMessage, error) {
+		{Name: "get_product", Label: "商品详情与规格库存", Description: "按商品编号读取本店款式名称、统一售价、整款库存、已建档SKU颜色尺码及库存、sku_stock_summary。has_variants=false表示未跟踪规格；skus只覆盖已建档规格，不能据此声称未建档尺码缺货或尺码齐全。partial_out_of_stock表示部分已建档规格为零，all_out_of_stock表示所有已建档规格为零。", Parameters: toolSchema(`{"product_id":{"type":"integer","minimum":1}}`, "product_id"), Query: func(ctx context.Context, raw json.RawMessage) (json.RawMessage, error) {
 			var in struct {
 				ProductID uint `json:"product_id"`
 			}
@@ -201,5 +201,5 @@ func (s *Service) inventoryTools(shop uint) []inventory.Tool {
 			}
 			return toolResult(s.ProductRankings(ctx, shop, q))
 		}},
-	}
+	}, s.purchaseTools(shop)...)
 }

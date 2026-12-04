@@ -3,7 +3,7 @@
   "info": {
     "title": "BizPilot REST API",
     "version": "1.0.0",
-    "description": "Agent 接入前后端接口。固定测试账号 bizpilot-test，无登录接口；仅可访问该账号关联店铺。启动自动补测试账号与店铺。执行 go run ./cmd/seed 可添加 3 个商品、2 位客户、7 笔历史成交，重复执行不重复写入。\n\n金额使用人民币整数分；订单创建时按当前商品价格计算，保存名称、单价和数量快照并扣库存；取消/失败只回补一次。completed_at 归属成交时间；统计按曾完成的订单计算原始成交额，后续退款不抹去成交事件，概览另返回有效退款与净额，退款按同一成交订单集合截至生成时间计算。客单价四舍五入到分；无订单返回 null；上期为零时增长率为 null 并给出原因；增长率单位为百分比。默认统计最近七个自然日截至当前时刻，Asia/Shanghai，时间范围左闭右开；周从周一开始。新客按本店历史首次完成订单判断；复购率=本周期至少完成两单的客户数/本周期成交客户数。商品排名保留成交快照名称，名称取统计期最后一笔成交快照，销售额不含订单级优惠分摊。\n\n创建订单、库存调整、退款、导入支持可选 Idempotency-Key；相同路径、相同键、相同请求重放首次结果，不同请求返回 409。幂等记录无自动过期。每单最多一条评价，评分1-5，差评<=2；软删除后仍保留该订单评价名额。商品/客户/评价软删除，订单保留快照。客户邮箱/手机号在本店唯一，留空以 null 保存；软删除后仍占用唯一值。\n\nCSV 导入字段：products 为 external_id,title,description,price,stock；customers 为 external_id,name,email,phone,address；orders 为 external_id,customer_id,status,completed_at,items_json。external_id 在本店资源内唯一，相同内容再次导入跳过并计成功，不同内容计失败；失败行单独回滚。历史订单仅支持 completed，items_json 为 [{\"product_id\":12,\"product_title\":\"历史名称\",\"quantity\":2,\"unit_price\":1800}]，必须引用本店已有商品和客户，不扣当前库存。错误 line 按 CSV 记录序号计数，表头为1。最多5MiB和10000条。导出 filters 为字符串字典，复用列表筛选与排序、不接受分页，最多10000条和50MiB；订单导出的 pending 等未完成记录不能作为历史 completed 订单直接导入。导入/导出任务存数据库并由单实例进程后台处理，重启后继续；本阶段按单个后端实例运行。\n\nPOST 返回201，导入/导出创建返回202和Location；DELETE返回204。错误统一包含code/message/request_id，X-Request-ID响应头可追踪请求。X-BizPilot-Mode=fixed-test-identity 标识当前测试模式。统计为第一版应用内聚合，适合小规模测试数据。已知成本/利润/渠道指标暂无数据模型，不提供虚构数值。"
+    "description": "Agent 接入前后端接口。固定测试账号 bizpilot-test，无登录接口；仅可访问该账号关联店铺。启动自动补测试账号与店铺。执行 go run ./cmd/seed 可添加 3 个商品、2 位客户、7 笔历史成交，重复执行不重复写入。\n\n金额使用人民币整数分；订单创建时按当前商品价格计算，保存名称、单价和数量快照并扣库存；取消/失败只回补一次。completed_at 归属成交时间；统计按曾完成的订单计算原始成交额，后续退款不抹去成交事件，概览另返回有效退款与净额，退款按同一成交订单集合截至生成时间计算。客单价四舍五入到分；无订单返回 null；上期为零时增长率为 null 并给出原因；增长率单位为百分比。默认统计最近七个自然日截至当前时刻，Asia/Shanghai，时间范围左闭右开；周从周一开始。新客按本店历史首次完成订单判断；复购率=本周期至少完成两单的客户数/本周期成交客户数。商品排名保留成交快照名称，名称取统计期最后一笔成交快照，销售额不含订单级优惠分摊。\n\n创建订单、库存调整、退款、导入支持可选 Idempotency-Key；相同路径、相同键、相同请求重放首次结果，不同请求返回 409。幂等记录无自动过期。每单最多一条评价，评分1-5，差评<=2；软删除后仍保留该订单评价名额。商品/客户/评价软删除，订单保留快照。客户邮箱/手机号在本店唯一，留空以 null 保存；软删除后仍占用唯一值。\n\nCSV 导入字段：products 为 external_id,title,description,price,stock；customers 为 external_id,name,email,phone,address；orders 为 external_id,customer_id,status,completed_at,items_json。external_id 在本店资源内唯一，相同内容再次导入跳过并计成功，不同内容计失败；失败行单独回滚。历史订单仅支持 completed，items_json 为 [{\"product_id\":12,\"product_title\":\"历史名称\",\"quantity\":2,\"unit_price\":1800}]，必须引用本店已有商品和客户，不扣当前库存。错误 line 按 CSV 记录序号计数，表头为1。最多5MiB和10000条。导出 filters 为字符串字典，复用列表筛选与排序、不接受分页，最多10000条和50MiB；订单导出的 pending 等未完成记录不能作为历史 completed 订单直接导入。导入/导出任务存数据库并由单实例进程后台处理，重启后继续；本阶段按单个后端实例运行。\n\nPOST 返回201，导入/导出创建返回202和Location；DELETE返回204。错误统一包含code/message/request_id，X-Request-ID响应头可追踪请求。X-BizPilot-Mode=fixed-test-identity 标识当前测试模式。统计为第一版应用内聚合，适合小规模测试数据。已知成本/利润/渠道指标暂无数据模型，不提供虚构数值。\n\n服装规格：商品支持has_variants/skus，订单及库存调整按sku_id定位，取消/全额退款回补原SKU。历史商品保持未分规格。商品CSV可选has_variants/skus_json；多规格导入以skus_json汇总库存，stock列只作汇总展示。订单items_json保留sku_id/color/size；历史订单导入不扣库存。库存导出增加sku_id/sku_stock_after。\n\n采购入库：草稿→登记已下单→整单到货入库，草稿/已下单可取消。人工录入供应商、计划到货、SKU数量和进价；不调用供应商或支付，不改变店主声明现金。整单入库与各SKU、款式汇总、流水、采购状态共享事务；同一入库幂等键重放，不同键重复入库409。每单最多一条入库记录。本步不支持部分收货、修改采购行或采购退货；旧库存成本和销售毛利不作推算。"
   },
   "servers": [
     {
@@ -5450,7 +5450,7 @@
       "post": {
         "operationId": "shopChatStream",
         "summary": "库存经营助手：Eino ADK + 只读工具 + SSE",
-        "description": "接收前端完整 messages/context/conversation_id。店铺由路径及归属校验绑定，模型不能通过工具参数改选店铺。Eino ADK ChatModelAgent + Runner 自主调用库存概况、商品查询、商品详情、商品销量排名四个只读工具，串行执行。最多4次模型请求、8次工具调用、60秒；对话与查询记录仅在当前页面内存保存。SSE 先发送 meta.conversation_id，再以 JSON type=status/tool_start/tool_result/tool_error 实时发送过程，最终以 type=replace 返回完整答案，正常结束发送 [DONE]。开始运行前的输入与配置错误返回 JSON；运行过程中模型错误、超限或超时通过 error SSE 事件报告，保留已取得的依据。查询失败事件可由模型依据失败原因重新选择查询。Idempotency-Key 不提供结果回放，手动重试重新运行。页面上下文是元数据，不代表已查询业务数据。 可选context.inventory_signal携带商品编号、信号类型和阈值，只作为可能已过期的调查入口。后端发送模型请求前校验商品归属；Agent必须取得目标商品当前get_product依据后才能输出最终调查结论，否则发AGENT_MISSING_EVIDENCE错误。点击库存信号仅准备本地草稿，用户点击发送后才运行。",
+        "description": "接收前端完整 messages/context/conversation_id。店铺由路径及归属校验绑定，模型不能通过工具参数改选店铺。Eino ADK ChatModelAgent + Runner 自主调用库存概况、商品查询、商品详情、商品销量排名四个只读工具，串行执行。最多4次模型请求、8次工具调用、60秒；对话与查询记录仅在当前页面内存保存。SSE 先发送 meta.conversation_id，再以 JSON type=status/tool_start/tool_result/tool_error 实时发送过程，最终以 type=replace 返回完整答案，正常结束发送 [DONE]。开始运行前的输入与配置错误返回 JSON；运行过程中模型错误、超限或超时通过 error SSE 事件报告，保留已取得的依据。查询失败事件可由模型依据失败原因重新选择查询。Idempotency-Key 不提供结果回放，手动重试重新运行。页面上下文是元数据，不代表已查询业务数据。 可选context.inventory_signal携带商品编号、信号类型和阈值，只作为可能已过期的调查入口。后端发送模型请求前校验商品归属；Agent必须取得目标商品当前get_product依据后才能输出最终调查结论，否则发AGENT_MISSING_EVIDENCE错误。点击库存信号仅准备本地草稿，用户点击发送后才运行。\n采购Agent只读工具：query_purchase_orders按状态/商品/SKU分页查询，默认10最多20单，金额仍为整单值；get_purchase_order返回采购成本快照及到货记录。模型不可选店铺或写采购。采购金额不是实际付款，旧库存成本/销售毛利未知。",
         "parameters": [
           {
             "name": "shop_id",
@@ -5892,6 +5892,1011 @@
           }
         }
       }
+    },
+    "/api/v1/shops/{shop_id}/products/{product_id}/skus": {
+      "get": {
+        "operationId": "listProductSKUs",
+        "summary": "查询全部已建档颜色尺码库存",
+        "parameters": [
+          {
+            "name": "shop_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "product_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Envelope"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/ProductSKU"
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "参数错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "当前测试账号/店铺范围内不存在",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "库存、状态、幂等或唯一值冲突",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "内部错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "description": "无分页、无筛选，最多100条，只覆盖已建档规格。历史未分规格商品返回空数组。"
+      },
+      "post": {
+        "operationId": "createProductSKU",
+        "summary": "为已有多规格款式补充颜色尺码",
+        "parameters": [
+          {
+            "name": "shop_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "product_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "schema": {
+              "type": "string",
+              "maxLength": 128
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "参数错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "当前测试账号/店铺范围内不存在",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "库存、状态、幂等或唯一值冲突",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "内部错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Envelope"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/ProductSKU"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "description": "颜色尺码组合在款式内唯一，最多100个规格。初始库存、款式汇总及流水同一事务提交。支持可选Idempotency-Key。不将历史未分规格商品转换为多规格。",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SKUInput"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/shops/{shop_id}/products/{product_id}/skus/{sku_id}": {
+      "get": {
+        "operationId": "getProductSKU",
+        "summary": "读取单个已建档规格",
+        "parameters": [
+          {
+            "name": "shop_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "product_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "sku_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Envelope"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/ProductSKU"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "参数错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "当前测试账号/店铺范围内不存在",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "库存、状态、幂等或唯一值冲突",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "内部错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "description": "读取新增规格Location资源，校验本店、本款式及未删除的父商品。"
+      }
+    },
+    "/api/v1/shops/{shop_id}/purchase-orders": {
+      "get": {
+        "operationId": "listPurchaseOrders",
+        "summary": "按状态、商品或SKU查询采购单摘要",
+        "tags": [
+          "Purchases"
+        ],
+        "parameters": [
+          {
+            "name": "shop_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "draft",
+                "ordered",
+                "received",
+                "canceled"
+              ]
+            }
+          },
+          {
+            "name": "product_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "sku_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "id",
+                "created_at",
+                "total_cost"
+              ]
+            }
+          },
+          {
+            "name": "order",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ],
+              "default": "desc"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "参数错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "当前测试账号/店铺范围内不存在",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "库存、状态、幂等或唯一值冲突",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "内部错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Envelope"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/PurchaseOrder"
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "createPurchaseOrder",
+        "summary": "创建采购草稿与成本快照",
+        "tags": [
+          "Purchases"
+        ],
+        "parameters": [
+          {
+            "name": "shop_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 128
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "参数错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "当前测试账号/店铺范围内不存在",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "库存、状态、幂等或唯一值冲突",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "内部错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Envelope"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/PurchaseOrder"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            "headers": {
+              "Location": {
+                "description": "可读取的新资源地址",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PurchaseInput"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/shops/{shop_id}/purchase-orders/{purchase_id}": {
+      "get": {
+        "operationId": "getPurchaseOrder",
+        "summary": "读取采购明细及入库记录",
+        "tags": [
+          "Purchases"
+        ],
+        "parameters": [
+          {
+            "name": "shop_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "purchase_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "参数错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "当前测试账号/店铺范围内不存在",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "库存、状态、幂等或唯一值冲突",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "内部错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Envelope"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/PurchaseOrder"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "operationId": "patchPurchaseOrder",
+        "summary": "登记采购已下单或已取消",
+        "tags": [
+          "Purchases"
+        ],
+        "parameters": [
+          {
+            "name": "shop_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "purchase_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 128
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "参数错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "当前测试账号/店铺范围内不存在",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "库存、状态、幂等或唯一值冲突",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "内部错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Envelope"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/PurchaseOrder"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PurchasePatch"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/shops/{shop_id}/purchase-orders/{purchase_id}/receipts": {
+      "post": {
+        "operationId": "receivePurchase",
+        "summary": "整单到货入库，事务内更新SKU与流水",
+        "tags": [
+          "Purchases"
+        ],
+        "parameters": [
+          {
+            "name": "shop_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "purchase_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 128
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "参数错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "当前测试账号/店铺范围内不存在",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "库存、状态、幂等或唯一值冲突",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "内部错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Envelope"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/PurchaseReceipt"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            "headers": {
+              "Location": {
+                "description": "可读取的新资源地址",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/shops/{shop_id}/purchase-orders/{purchase_id}/receipts/{receipt_id}": {
+      "get": {
+        "operationId": "getPurchaseReceipt",
+        "summary": "读取本采购单的入库记录",
+        "tags": [
+          "Purchases"
+        ],
+        "parameters": [
+          {
+            "name": "shop_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "purchase_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "receipt_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "参数错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "当前测试账号/店铺范围内不存在",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "库存、状态、幂等或唯一值冲突",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "内部错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Envelope"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/PurchaseReceipt"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -5963,14 +6968,57 @@
             "format": "int64",
             "minimum": 0,
             "maximum": 1000000000
+          },
+          "has_variants": {
+            "type": "boolean",
+            "default": false
+          },
+          "skus": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 100,
+            "items": {
+              "$ref": "#/components/schemas/SKUInput"
+            }
           }
         },
         "required": [
           "title",
-          "price",
-          "stock"
+          "price"
         ],
-        "additionalProperties": false
+        "additionalProperties": false,
+        "oneOf": [
+          {
+            "properties": {
+              "has_variants": {
+                "const": true
+              }
+            },
+            "required": [
+              "has_variants",
+              "skus"
+            ],
+            "not": {
+              "required": [
+                "stock"
+              ]
+            }
+          },
+          {
+            "properties": {
+              "has_variants": {
+                "const": false
+              },
+              "skus": {
+                "maxItems": 0
+              }
+            },
+            "required": [
+              "stock"
+            ]
+          }
+        ],
+        "description": "多规格模式skus必填且不填写总stock。创建后库存模式不可转换，已建规格颜色尺码不可改名/删除；新增规格走POST /products/{product_id}/skus。"
       },
       "ProductPatch": {
         "type": "object",
@@ -6073,6 +7121,14 @@
                   "format": "int64",
                   "minimum": 1,
                   "maximum": 100000000
+                },
+                "sku_id": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 1,
+                  "description": "多规格款式必填且属于本商品、本店；未分规格商品留空。"
                 }
               },
               "required": [
@@ -6146,6 +7202,14 @@
           },
           "note": {
             "type": "string"
+          },
+          "sku_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "description": "多规格款式必填且属于本商品、本店；未分规格商品留空。"
           }
         },
         "required": [
@@ -6518,10 +7582,25 @@
             "format": "int64",
             "minimum": 0,
             "maximum": 1000000000
+          },
+          "has_variants": {
+            "type": "boolean",
+            "default": false
+          },
+          "skus": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "$ref": "#/components/schemas/ProductSKU"
+            }
+          },
+          "sku_stock_summary": {
+            "$ref": "#/components/schemas/SKUStockSummary"
           }
         },
         "required": [],
-        "additionalProperties": false
+        "additionalProperties": false,
+        "description": "商品为款式/SPU。has_variants=true时stock是各已建档SKU库存汇总，所有规格共用款式售价。仅详情包含skus及sku_stock_summary，最多100项且覆盖全部已建档规格。历史商品has_variants=false，不自动臆造颜色尺码。"
       },
       "Customer": {
         "type": "object",
@@ -6605,6 +7684,20 @@
             "type": "integer",
             "format": "int64",
             "minimum": 0
+          },
+          "sku_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "description": "多规格款式必填且属于本商品、本店；未分规格商品留空。"
+          },
+          "color": {
+            "type": "string"
+          },
+          "size": {
+            "type": "string"
           }
         },
         "required": [],
@@ -6711,6 +7804,22 @@
             "type": "integer",
             "format": "int64",
             "minimum": 0
+          },
+          "sku_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "description": "多规格款式必填且属于本商品、本店；未分规格商品留空。"
+          },
+          "sku_stock_after": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "description": "调整后该SKU库存；stock_after仍为调整后整款汇总。"
           }
         },
         "required": [],
@@ -7602,6 +8711,390 @@
           }
         },
         "description": "人工声明，不是实时资金账本。planning_cash=max(0,available_cash-minimum_cash_reserve)，effective_trial_cap=min(planning_cash,max_trial_budget)；缺少必要输入时计算值为null。未保存为version0、updated_at null；GET不创建记录。"
+      },
+      "SKUInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "color",
+          "size",
+          "stock"
+        ],
+        "properties": {
+          "color": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "size": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "stock": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000000
+          }
+        }
+      },
+      "ProductSKU": {
+        "type": "object",
+        "required": [
+          "color",
+          "size",
+          "stock",
+          "id",
+          "shop_id",
+          "product_id",
+          "created_at"
+        ],
+        "properties": {
+          "color": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "size": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "stock": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000000
+          },
+          "id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "shop_id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "product_id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "SKUStockSummary": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "registered_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "out_of_stock_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "in_stock_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "no_registered_skus",
+              "all_in_stock",
+              "partial_out_of_stock",
+              "all_out_of_stock"
+            ]
+          }
+        },
+        "description": "只统计已建档规格，未建档尺码保持未知。"
+      },
+      "PurchaseLineInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "product_id",
+          "quantity",
+          "unit_cost"
+        ],
+        "properties": {
+          "product_id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "sku_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1
+          },
+          "quantity": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100000000
+          },
+          "unit_cost": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000000000,
+            "description": "人民币整数分，仅表示该采购记录的成本。"
+          }
+        }
+      },
+      "PurchaseInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "supplier",
+          "items"
+        ],
+        "properties": {
+          "supplier": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 1000
+          },
+          "expected_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "items": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 100,
+            "items": {
+              "$ref": "#/components/schemas/PurchaseLineInput"
+            }
+          }
+        }
+      },
+      "PurchasePatch": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ordered",
+              "canceled"
+            ]
+          }
+        },
+        "description": "登记已向供应商下单或取消；不调用外部供应商、不付款，不能绕过入库接口直接设置received。"
+      },
+      "PurchaseItem": {
+        "type": "object",
+        "required": [
+          "product_id",
+          "sku_id",
+          "quantity",
+          "unit_cost",
+          "id",
+          "purchase_order_id",
+          "product_title",
+          "color",
+          "size",
+          "line_cost"
+        ],
+        "properties": {
+          "product_id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "sku_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1
+          },
+          "quantity": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100000000
+          },
+          "unit_cost": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000000000,
+            "description": "人民币整数分，仅表示该采购记录的成本。"
+          },
+          "id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "purchase_order_id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "product_title": {
+            "type": "string"
+          },
+          "color": {
+            "type": "string"
+          },
+          "size": {
+            "type": "string"
+          },
+          "line_cost": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000000000,
+            "description": "人民币整数分，仅表示该采购记录的成本。"
+          }
+        }
+      },
+      "PurchaseReceipt": {
+        "type": "object",
+        "required": [
+          "id",
+          "shop_id",
+          "purchase_order_id",
+          "total_cost",
+          "total_quantity",
+          "received_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "shop_id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "purchase_order_id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "total_cost": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000000000,
+            "description": "人民币整数分，仅表示该采购记录的成本。"
+          },
+          "total_quantity": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "received_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "description": "每采购单最多一条整单入库记录。成本来自不可变采购明细，不代表付款或现有库存估值。流水source=purchase_receipt，source_id指向该入库记录。"
+      },
+      "PurchaseOrder": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "shop_id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "supplier": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "ordered",
+              "received",
+              "canceled"
+            ]
+          },
+          "total_cost": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000000000,
+            "description": "人民币整数分，仅表示该采购记录的成本。"
+          },
+          "total_quantity": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "item_count": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "expected_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "ordered_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "received_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PurchaseItem"
+            }
+          },
+          "receipt": {
+            "$ref": "#/components/schemas/PurchaseReceipt"
+          }
+        },
+        "required": [
+          "id",
+          "shop_id",
+          "supplier",
+          "note",
+          "status",
+          "total_cost",
+          "total_quantity",
+          "item_count",
+          "expected_at",
+          "ordered_at",
+          "received_at",
+          "created_at",
+          "updated_at"
+        ],
+        "description": "列表只含摘要；详情含items及可选receipt。draft不计为已下单待到货，ordered不增加现货，received一次性增加全部库存。预计到货为店主填写的计划，不是交付承诺。金额为采购成本记录；旧库存成本、销售毛利及付款未知。"
       }
     }
   }

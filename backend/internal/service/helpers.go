@@ -49,7 +49,7 @@ var customerSort = map[string]string{"id": "id", "name": "name", "created_at": "
 var orderSort = map[string]string{"id": "id", "created_at": "created_at", "completed_at": "completed_at", "total_price": "total_price"}
 var reviewSort = map[string]string{"id": "id", "created_at": "created_at", "rating": "rating"}
 var importColumns = map[string]map[string]bool{
-	"products":  {"external_id": true, "title": true, "description": true, "price": true, "stock": true},
+	"products":  {"external_id": true, "title": true, "description": true, "price": true, "stock": true, "has_variants": true, "skus_json": true},
 	"customers": {"external_id": true, "name": true, "email": true, "phone": true, "address": true},
 	"orders":    {"external_id": true, "customer_id": true, "status": true, "completed_at": true, "items_json": true},
 }

@@ -25,7 +25,7 @@ func TestOpenAPIRoutes(t *testing.T) {
 	actual := map[string]bool{}
 	for _, route := range r.Routes() {
 		path := route.Path
-		for _, name := range []string{"shop_id", "product_id", "customer_id", "order_id", "adjustment_id", "review_id", "import_id", "export_id"} {
+		for _, name := range []string{"shop_id", "product_id", "sku_id", "customer_id", "order_id", "purchase_id", "receipt_id", "adjustment_id", "review_id", "import_id", "export_id"} {
 			path = strings.ReplaceAll(path, ":"+name, "{"+name+"}")
 		}
 		method := strings.ToLower(route.Method)

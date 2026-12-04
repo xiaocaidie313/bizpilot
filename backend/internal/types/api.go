@@ -90,10 +90,12 @@ type ShopPatch struct {
 	Description *string   `json:"description"`
 }
 type ProductInput struct {
-	Title       string `json:"title"`
-	Description string `json:"description"`
-	Price       *int64 `json:"price"`
-	Stock       *int   `json:"stock"`
+	HasVariants bool       `json:"has_variants"`
+	SKUs        []SKUInput `json:"skus"`
+	Title       string     `json:"title"`
+	Description string     `json:"description"`
+	Price       *int64     `json:"price"`
+	Stock       *int       `json:"stock"`
 }
 type ProductPatch struct {
 	Title       *string `json:"title"`
@@ -108,8 +110,9 @@ type CustomerInput struct {
 }
 type CustomerPatch map[string]json.RawMessage
 type OrderLine struct {
-	ProductID uint `json:"product_id"`
-	Quantity  int  `json:"quantity"`
+	SKUID     *uint `json:"sku_id"`
+	ProductID uint  `json:"product_id"`
+	Quantity  int   `json:"quantity"`
 }
 type OrderInput struct {
 	CustomerID uint        `json:"customer_id"`
@@ -120,6 +123,7 @@ type OrderPatch struct {
 	Status OrderStatus `json:"status"`
 }
 type AdjustmentInput struct {
+	SKUID     *uint  `json:"sku_id"`
 	ProductID uint   `json:"product_id"`
 	Delta     int    `json:"quantity_delta"`
 	Reason    string `json:"reason"`
@@ -144,6 +148,9 @@ type ExportInput struct {
 	Filters  map[string]string `json:"filters"`
 }
 type HistoricalLine struct {
+	SKUID        *uint  `json:"sku_id,omitempty"`
+	Color        string `json:"color,omitempty"`
+	Size         string `json:"size,omitempty"`
 	ProductID    uint   `json:"product_id"`
 	ProductTitle string `json:"product_title"`
 	Quantity     int    `json:"quantity"`

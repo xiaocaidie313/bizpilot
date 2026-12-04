@@ -111,9 +111,24 @@ func processExport(ctx context.Context, db *repo.Repository, task *types.DataTas
 				return e
 			}
 			count = len(rows)
-			header = []string{"external_id", "title", "description", "price", "stock"}
+			header = []string{"external_id", "title", "description", "price", "stock", "has_variants", "skus_json"}
 			for _, p := range rows {
-				records = append(records, []string{"product-" + formattedID(p.ID), p.Title, p.Description, integer(p.Price), integer(int64(p.Stock))})
+				variants, specs := "false", ""
+				if p.HasVariants {
+					variants = "true"
+					skus, err := tx.ListSKUs(task.ShopID, p.ID)
+					if err != nil {
+						return err
+					}
+					inputs := []types.SKUInput{}
+					for _, sku := range skus {
+						stock := sku.Stock
+						inputs = append(inputs, types.SKUInput{Color: sku.Color, Size: sku.Size, Stock: &stock})
+					}
+					raw, _ := json.Marshal(inputs)
+					specs = string(raw)
+				}
+				records = append(records, []string{"product-" + formattedID(p.ID), p.Title, p.Description, integer(p.Price), integer(int64(p.Stock)), variants, specs})
 			}
 		case "customers":
 			rows, _, e := tx.ListCustomers(task.ShopID, selection.Customer, selection.Options)
@@ -135,7 +150,7 @@ func processExport(ctx context.Context, db *repo.Repository, task *types.DataTas
 			for _, o := range rows {
 				items := []historicalLine{}
 				for _, item := range o.Items {
-					items = append(items, historicalLine{ProductID: item.ProductID, ProductTitle: item.ProductTitle, Quantity: item.Quantity, UnitPrice: item.UnitPrice})
+					items = append(items, historicalLine{ProductID: item.ProductID, SKUID: item.SKUID, Color: item.Color, Size: item.Size, ProductTitle: item.ProductTitle, Quantity: item.Quantity, UnitPrice: item.UnitPrice})
 				}
 				raw, _ := json.Marshal(items)
 				records = append(records, []string{"order-" + formattedID(o.ID), formattedID(o.CustomerID), string(o.Status), timestamp(o.CompletedAt), string(raw)})
@@ -146,9 +161,16 @@ func processExport(ctx context.Context, db *repo.Repository, task *types.DataTas
 				return e
 			}
 			count = len(rows)
-			header = []string{"id", "product_id", "quantity_delta", "stock_after", "reason", "source", "source_id", "note", "created_at"}
+			header = []string{"id", "product_id", "quantity_delta", "stock_after", "reason", "source", "source_id", "note", "created_at", "sku_id", "sku_stock_after"}
 			for _, v := range rows {
-				records = append(records, []string{formattedID(v.ID), formattedID(v.ProductID), integer(int64(v.QuantityDelta)), integer(int64(v.StockAfter)), v.Reason, v.Source, formattedID(v.SourceID), v.Note, timestamp(&v.CreatedAt)})
+				skuID, skuAfter := "", ""
+				if v.SKUID != nil {
+					skuID = formattedID(*v.SKUID)
+				}
+				if v.SKUStockAfter != nil {
+					skuAfter = integer(int64(*v.SKUStockAfter))
+				}
+				records = append(records, []string{formattedID(v.ID), formattedID(v.ProductID), integer(int64(v.QuantityDelta)), integer(int64(v.StockAfter)), v.Reason, v.Source, formattedID(v.SourceID), v.Note, timestamp(&v.CreatedAt), skuID, skuAfter})
 			}
 		case "reviews":
 			rows, _, e := tx.ListReviews(task.ShopID, selection.Review, selection.Options)

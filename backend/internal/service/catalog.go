@@ -54,6 +54,25 @@ func (s *Service) PatchShop(ctx context.Context, shop uint, in types.ShopPatch, 
 	return s.mutate(ctx, m, func(tx *repo.Repository) (any, error) { return tx.UpdateShop(shop, updates) })
 }
 func insertProduct(tx *repo.Repository, shop uint, in productInput) (*types.Product, error) {
+	if in.HasVariants {
+		if in.Stock != nil || len(in.SKUs) == 0 || len(in.SKUs) > 100 || strings.TrimSpace(in.Title) == "" || in.Price == nil || *in.Price < 0 {
+			return nil, bad("多规格款式需要名称、非负价格及1至100条skus；stock总库存由规格汇总，请勿填写")
+		}
+		p := types.Product{ShopID: shop, Title: strings.TrimSpace(in.Title), Description: in.Description, Price: *in.Price, HasVariants: true}
+		if err := tx.CreateProduct(&p); err != nil {
+			return nil, err
+		}
+		for _, sku := range in.SKUs {
+			if _, err := insertSKU(tx, shop, p.ID, sku); err != nil {
+				return nil, err
+			}
+		}
+		saved, err := tx.GetProduct(shop, p.ID, false, false)
+		return &saved, err
+	}
+	if len(in.SKUs) != 0 {
+		return nil, bad("填写skus时必须启用has_variants")
+	}
 	if strings.TrimSpace(in.Title) == "" || in.Price == nil || *in.Price < 0 || in.Stock == nil || *in.Stock < 0 || *in.Stock > 1000000000 {
 		return nil, bad("title、非负 price 和 stock 必填")
 	}
@@ -86,7 +105,9 @@ func (s *Service) ListProducts(ctx context.Context, shop uint, q types.Query) (t
 	return listed(s.repo.WithContext(ctx).ListProducts(shop, f, o))
 }
 func (s *Service) GetProduct(ctx context.Context, shop, id uint) (types.Response, error) {
-	return response(s.repo.WithContext(ctx).GetProduct(shop, id, false, false))
+	var detail types.ProductDetail
+	err := s.repo.WithContext(ctx).ReadSnapshot(func(tx *repo.Repository) error { var e error; detail, e = productDetail(tx, shop, id); return e })
+	return response(detail, err)
 }
 func (s *Service) PatchProduct(ctx context.Context, shop, id uint, in types.ProductPatch, m types.Mutation) (types.MutationResult, error) {
 	updates := map[string]any{}

@@ -179,6 +179,29 @@ func importRow(tx *repo.Repository, task *types.DataTask, values map[string]stri
 		if e != nil {
 			return e
 		}
+		if values["has_variants"] == "true" {
+			var skus []types.SKUInput
+			decoder := json.NewDecoder(strings.NewReader(values["skus_json"]))
+			decoder.DisallowUnknownFields()
+			if e = decoder.Decode(&skus); e != nil {
+				return bad("skus_json 格式无效")
+			}
+			if e = decoder.Decode(new(any)); e != io.EOF {
+				return bad("skus_json 只能包含一个数组")
+			}
+			v, e := insertProduct(tx, task.ShopID, productInput{Title: values["title"], Description: values["description"], Price: &price, HasVariants: true, SKUs: skus})
+			if e != nil {
+				return e
+			}
+			id = v.ID
+			break
+		}
+		if values["has_variants"] != "" && values["has_variants"] != "false" {
+			return bad("has_variants 支持true或false")
+		}
+		if strings.TrimSpace(values["skus_json"]) != "" && strings.TrimSpace(values["skus_json"]) != "[]" {
+			return bad("多规格商品需要has_variants=true")
+		}
 		stock, e := rowInteger(values, "stock")
 		if e != nil {
 			return e
@@ -241,6 +264,21 @@ func importHistoricalOrder(tx *repo.Repository, shop uint, values map[string]str
 		if e != nil {
 			return nil, e
 		}
+		if p.HasVariants != (item.SKUID != nil) {
+			return nil, bad("多规格历史订单必须提供sku_id")
+		}
+		if item.SKUID != nil {
+			sku, err := tx.GetSKU(shop, p.ID, *item.SKUID, false)
+			if err != nil {
+				return nil, err
+			}
+			if item.Color == "" {
+				item.Color = sku.Color
+			}
+			if item.Size == "" {
+				item.Size = sku.Size
+			}
+		}
 		total, e := amount(item.UnitPrice, item.Quantity)
 		if e != nil {
 			return nil, e
@@ -253,7 +291,7 @@ func importHistoricalOrder(tx *repo.Repository, shop uint, values map[string]str
 		if strings.TrimSpace(title) == "" {
 			title = p.Title
 		}
-		o.Items = append(o.Items, types.OrderItem{ProductID: p.ID, ProductTitle: title, Quantity: item.Quantity, UnitPrice: item.UnitPrice})
+		o.Items = append(o.Items, types.OrderItem{ProductID: p.ID, SKUID: item.SKUID, Color: item.Color, Size: item.Size, ProductTitle: title, Quantity: item.Quantity, UnitPrice: item.UnitPrice})
 	}
 	if e = tx.CreateOrder(&o); e != nil {
 		return nil, e

@@ -43,6 +43,7 @@ type Product struct {
 	Description string         `json:"description"`
 	Price       int64          `json:"price"`
 	Stock       int            `json:"stock"`
+	HasVariants bool           `gorm:"not null;default:false" json:"has_variants"`
 	CreatedAt   time.Time      `json:"created_at"`
 	UpdatedAt   time.Time      `json:"updated_at"`
 	DeletedAt   gorm.DeletedAt `gorm:"index" json:"-"`
@@ -95,29 +96,36 @@ type Order struct {
 
 // 订单明细----保存成交时的名称和价格
 type OrderItem struct {
-	ID           uint      `gorm:"primaryKey" json:"id"`
-	OrderID      uint      `gorm:"index;not null" json:"order_id"`
-	ProductID    uint      `gorm:"index;not null" json:"product_id"`
-	Product      Product   `gorm:"foreignKey:ProductID" json:"-"`
-	ProductTitle string    `gorm:"not null" json:"product_title"`
-	Quantity     int       `gorm:"not null" json:"quantity"`
-	UnitPrice    int64     `gorm:"not null" json:"unit_price"`
-	CreatedAt    time.Time `json:"created_at"`
-	UpdatedAt    time.Time `json:"updated_at"`
+	ID           uint        `gorm:"primaryKey" json:"id"`
+	OrderID      uint        `gorm:"index;not null" json:"order_id"`
+	ProductID    uint        `gorm:"index;not null" json:"product_id"`
+	SKUID        *uint       `gorm:"column:sku_id;index" json:"sku_id"`
+	SKU          *ProductSKU `gorm:"foreignKey:SKUID" json:"-"`
+	Color        string      `json:"color"`
+	Size         string      `json:"size"`
+	Product      Product     `gorm:"foreignKey:ProductID" json:"-"`
+	ProductTitle string      `gorm:"not null" json:"product_title"`
+	Quantity     int         `gorm:"not null" json:"quantity"`
+	UnitPrice    int64       `gorm:"not null" json:"unit_price"`
+	CreatedAt    time.Time   `json:"created_at"`
+	UpdatedAt    time.Time   `json:"updated_at"`
 }
 
 // 库存流水----补货 盘点 损耗 订单扣减和回补都记录
 type InventoryAdjustment struct {
-	ID            uint      `gorm:"primaryKey" json:"id"`
-	ShopID        uint      `gorm:"index" json:"shop_id"`
-	ProductID     uint      `gorm:"index" json:"product_id"`
-	QuantityDelta int       `json:"quantity_delta"`
-	StockAfter    int       `json:"stock_after"`
-	Reason        string    `json:"reason"`
-	Note          string    `json:"note"`
-	Source        string    `json:"source"`
-	SourceID      uint      `json:"source_id"`
-	CreatedAt     time.Time `gorm:"index" json:"created_at"`
+	ID            uint        `gorm:"primaryKey" json:"id"`
+	ShopID        uint        `gorm:"index" json:"shop_id"`
+	ProductID     uint        `gorm:"index" json:"product_id"`
+	SKUID         *uint       `gorm:"column:sku_id;index" json:"sku_id"`
+	SKU           *ProductSKU `gorm:"foreignKey:SKUID" json:"-"`
+	SKUStockAfter *int        `json:"sku_stock_after"`
+	QuantityDelta int         `json:"quantity_delta"`
+	StockAfter    int         `json:"stock_after"`
+	Reason        string      `json:"reason"`
+	Note          string      `json:"note"`
+	Source        string      `json:"source"`
+	SourceID      uint        `json:"source_id"`
+	CreatedAt     time.Time   `gorm:"index" json:"created_at"`
 }
 
 // 订单评价----每单一条 评分 1 到 5 差评为 1 到 2
