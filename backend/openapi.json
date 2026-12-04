@@ -5450,7 +5450,7 @@
       "post": {
         "operationId": "shopChatStream",
         "summary": "库存经营助手：Eino ADK + 只读工具 + SSE",
-        "description": "接收前端完整 messages/context/conversation_id。店铺由路径及归属校验绑定，模型不能通过工具参数改选店铺。Eino ADK ChatModelAgent + Runner 自主调用库存概况、商品查询、商品详情、商品销量排名四个只读工具，串行执行。最多4次模型请求、8次工具调用、60秒；对话与查询记录仅在当前页面内存保存。SSE 先发送 meta.conversation_id，再以 JSON type=status/tool_start/tool_result/tool_error 实时发送过程，最终以 type=replace 返回完整答案，正常结束发送 [DONE]。开始运行前的输入与配置错误返回 JSON；运行过程中模型错误、超限或超时通过 error SSE 事件报告，保留已取得的依据。查询失败事件可由模型依据失败原因重新选择查询。Idempotency-Key 不提供结果回放，手动重试重新运行。页面上下文是元数据，不代表已查询业务数据。 可选context.inventory_signal携带商品编号、信号类型和阈值，只作为可能已过期的调查入口。后端发送模型请求前校验商品归属；Agent必须取得目标商品当前get_product依据后才能输出最终调查结论，否则发AGENT_MISSING_EVIDENCE错误。点击库存信号仅准备本地草稿，用户点击发送后才运行。\n采购Agent只读工具：query_purchase_orders按状态/商品/SKU分页查询，默认10最多20单，金额仍为整单值；get_purchase_order返回采购成本快照及到货记录。模型不可选店铺或写采购。采购金额不是实际付款，旧库存成本/销售毛利未知。",
+        "description": "兼容旧的客户端携带历史协议，不保存会话；新前端默认使用持久化conversations/{conversation_id}/chat。兼容旧的客户端携带历史协议，不保存会话；新前端默认使用持久化conversations/{conversation_id}/chat。兼容旧的客户端携带历史协议，不保存会话；新前端默认使用持久化conversations/{conversation_id}/chat。接收前端完整 messages/context/conversation_id。店铺由路径及归属校验绑定，模型不能通过工具参数改选店铺。Eino ADK ChatModelAgent + Runner 自主调用库存概况、商品查询、商品详情、商品销量排名四个只读工具，串行执行。最多4次模型请求、8次工具调用、60秒；对话与查询记录仅在当前页面内存保存。SSE 先发送 meta.conversation_id，再以 JSON type=status/tool_start/tool_result/tool_error 实时发送过程，最终以 type=replace 返回完整答案，正常结束发送 [DONE]。开始运行前的输入与配置错误返回 JSON；运行过程中模型错误、超限或超时通过 error SSE 事件报告，保留已取得的依据。查询失败事件可由模型依据失败原因重新选择查询。Idempotency-Key 不提供结果回放，手动重试重新运行。页面上下文是元数据，不代表已查询业务数据。 可选context.inventory_signal携带商品编号、信号类型和阈值，只作为可能已过期的调查入口。后端发送模型请求前校验商品归属；Agent必须取得目标商品当前get_product依据后才能输出最终调查结论，否则发AGENT_MISSING_EVIDENCE错误。点击库存信号仅准备本地草稿，用户点击发送后才运行。\n采购Agent只读工具：query_purchase_orders按状态/商品/SKU分页查询，默认10最多20单，金额仍为整单值；get_purchase_order返回采购成本快照及到货记录。模型不可选店铺或写采购。采购金额不是实际付款，旧库存成本/销售毛利未知。",
         "parameters": [
           {
             "name": "shop_id",
@@ -8559,6 +8559,1619 @@
                 "$ref": "#/components/schemas/BusinessTaskInput"
               }
             }
+          }
+        }
+      }
+    },
+    "/api/v1/shops/{shop_id}/conversations": {
+      "get": {
+        "operationId": "getConversations",
+        "summary": "本店历史会话按更新时间分页",
+        "description": "本店历史会话按更新时间分页",
+        "parameters": [
+          {
+            "name": "shop_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Envelope"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/Conversation"
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "无效参数"
+          },
+          "404": {
+            "description": "本店资源不存在"
+          },
+          "409": {
+            "description": "请求幂等、版本、运行状态或预算冲突"
+          }
+        }
+      },
+      "post": {
+        "operationId": "postConversations",
+        "summary": "创建持久化会话，支持幂等",
+        "description": "创建持久化会话，支持幂等",
+        "parameters": [
+          {
+            "name": "shop_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Envelope"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/Conversation"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "无效参数"
+          },
+          "404": {
+            "description": "本店资源不存在"
+          },
+          "409": {
+            "description": "请求幂等、版本、运行状态或预算冲突"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConversationInput"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/shops/{shop_id}/conversations/{conversation_id}": {
+      "get": {
+        "operationId": "getConversationsConversationId",
+        "summary": "Conversation",
+        "description": "",
+        "parameters": [
+          {
+            "name": "shop_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "conversation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Envelope"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/Conversation"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "无效参数"
+          },
+          "404": {
+            "description": "本店资源不存在"
+          },
+          "409": {
+            "description": "请求幂等、版本、运行状态或预算冲突"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteConversationsConversationId",
+        "summary": "删除本店会话、消息、执行及工具记录；经营决策和已确认店铺记忆独立保留",
+        "description": "删除本店会话、消息、执行及工具记录；经营决策和已确认店铺记忆独立保留",
+        "parameters": [
+          {
+            "name": "shop_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "conversation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Envelope"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/Conversation"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "无效参数"
+          },
+          "404": {
+            "description": "本店资源不存在"
+          },
+          "409": {
+            "description": "请求幂等、版本、运行状态或预算冲突"
+          }
+        }
+      }
+    },
+    "/api/v1/shops/{shop_id}/conversations/{conversation_id}/messages": {
+      "get": {
+        "operationId": "getConversationsConversationIdMessages",
+        "summary": "倒向游标分页，返回页内消息按seq升序，meta含conversation/runs/工具审计/has_more/oldest_seq",
+        "description": "倒向游标分页，返回页内消息按seq升序，meta含conversation/runs/工具审计/has_more/oldest_seq",
+        "parameters": [
+          {
+            "name": "shop_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "conversation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "before_seq",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Envelope"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/ConversationMessageView"
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "无效参数"
+          },
+          "404": {
+            "description": "本店资源不存在"
+          },
+          "409": {
+            "description": "请求幂等、版本、运行状态或预算冲突"
+          }
+        }
+      }
+    },
+    "/api/v1/shops/{shop_id}/conversations/{conversation_id}/summary": {
+      "get": {
+        "operationId": "getConversationsConversationIdSummary",
+        "summary": "最新预算驱动的摘录摘要及覆盖序号；原始消息不删除，无摘要返回null",
+        "description": "最新预算驱动的摘录摘要及覆盖序号；原始消息不删除，无摘要返回null",
+        "parameters": [
+          {
+            "name": "shop_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "conversation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Envelope"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/ConversationSummaryResult"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "无效参数"
+          },
+          "404": {
+            "description": "本店资源不存在"
+          },
+          "409": {
+            "description": "请求幂等、版本、运行状态或预算冲突"
+          }
+        }
+      }
+    },
+    "/api/v1/shops/{shop_id}/conversations/{conversation_id}/chat": {
+      "post": {
+        "operationId": "postConversationsConversationIdChat",
+        "summary": "会话级串行、请求幂等、服务端恢复完整消息/工具配对，4模型请求/8工具/60秒；最终状态落库，重试须新请求编号和retry_of_run_id",
+        "description": "会话级串行、请求幂等、服务端恢复完整消息/工具配对，4模型请求/8工具/60秒；最终状态落库，重试须新请求编号和retry_of_run_id",
+        "parameters": [
+          {
+            "name": "shop_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "conversation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "SSE：run_started、delta、tool_start/result/error、replace、run_finished/run_failed及[DONE]；断线取消并保留执行审计",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "无效参数"
+          },
+          "404": {
+            "description": "本店资源不存在"
+          },
+          "409": {
+            "description": "请求幂等、版本、运行状态或预算冲突"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PersistentChatInput"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/shops/{shop_id}/runs/{run_id}": {
+      "get": {
+        "operationId": "getRunsRunId",
+        "summary": "读取本店运行状态、模型、供应商usage（未知为null）、页面快照和工具审计",
+        "description": "读取本店运行状态、模型、供应商usage（未知为null）、页面快照和工具审计",
+        "parameters": [
+          {
+            "name": "shop_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Envelope"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/AgentRunView"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "无效参数"
+          },
+          "404": {
+            "description": "本店资源不存在"
+          },
+          "409": {
+            "description": "请求幂等、版本、运行状态或预算冲突"
+          }
+        }
+      }
+    },
+    "/api/v1/shops/{shop_id}/runs/{run_id}/cancel": {
+      "post": {
+        "operationId": "postRunsRunIdCancel",
+        "summary": "持久化取消并中断本实例执行，其他实例通过状态轮询中断",
+        "description": "持久化取消并中断本实例执行，其他实例通过状态轮询中断",
+        "parameters": [
+          {
+            "name": "shop_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Envelope"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/AgentRunView"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "无效参数"
+          },
+          "404": {
+            "description": "本店资源不存在"
+          },
+          "409": {
+            "description": "请求幂等、版本、运行状态或预算冲突"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmptyInput"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/shops/{shop_id}/memories": {
+      "get": {
+        "operationId": "getMemories",
+        "summary": "店铺偏好及候选分页；confirmed只返回未到期值",
+        "description": "店铺偏好及候选分页；confirmed只返回未到期值",
+        "parameters": [
+          {
+            "name": "shop_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "type",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "key",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Envelope"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/StoreMemory"
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "无效参数"
+          },
+          "404": {
+            "description": "本店资源不存在"
+          },
+          "409": {
+            "description": "请求幂等、版本、运行状态或预算冲突"
+          }
+        }
+      },
+      "post": {
+        "operationId": "postMemories",
+        "summary": "店主保存已确认偏好，或显式保存candidate；同type/key新确认值替代旧值",
+        "description": "店主保存已确认偏好，或显式保存candidate；同type/key新确认值替代旧值",
+        "parameters": [
+          {
+            "name": "shop_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Envelope"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/StoreMemory"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "无效参数"
+          },
+          "404": {
+            "description": "本店资源不存在"
+          },
+          "409": {
+            "description": "请求幂等、版本、运行状态或预算冲突"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StoreMemoryInput"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/shops/{shop_id}/memories/{memory_id}": {
+      "get": {
+        "operationId": "getMemoriesMemoryId",
+        "summary": "StoreMemory",
+        "description": "",
+        "parameters": [
+          {
+            "name": "shop_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "memory_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Envelope"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/StoreMemory"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "无效参数"
+          },
+          "404": {
+            "description": "本店资源不存在"
+          },
+          "409": {
+            "description": "请求幂等、版本、运行状态或预算冲突"
+          }
+        }
+      },
+      "patch": {
+        "operationId": "patchMemoriesMemoryId",
+        "summary": "按version确认/修正或拒绝；模型工具无确认权限",
+        "description": "按version确认/修正或拒绝；模型工具无确认权限",
+        "parameters": [
+          {
+            "name": "shop_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "memory_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Envelope"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/StoreMemory"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "无效参数"
+          },
+          "404": {
+            "description": "本店资源不存在"
+          },
+          "409": {
+            "description": "请求幂等、版本、运行状态或预算冲突"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StoreMemoryPatch"
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteMemoriesMemoryId",
+        "summary": "清空内容并停止注入，保留已删除键的墓碑；历史会话独立保留",
+        "description": "清空内容并停止注入，保留已删除键的墓碑；历史会话独立保留",
+        "parameters": [
+          {
+            "name": "shop_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "memory_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Envelope"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/StoreMemory"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "无效参数"
+          },
+          "404": {
+            "description": "本店资源不存在"
+          },
+          "409": {
+            "description": "请求幂等、版本、运行状态或预算冲突"
+          }
+        }
+      }
+    },
+    "/api/v1/shops/{shop_id}/decisions": {
+      "get": {
+        "operationId": "getDecisions",
+        "summary": "DecisionRecord",
+        "description": "",
+        "parameters": [
+          {
+            "name": "shop_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "product_id",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Envelope"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/DecisionRecord"
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "无效参数"
+          },
+          "404": {
+            "description": "本店资源不存在"
+          },
+          "409": {
+            "description": "请求幂等、版本、运行状态或预算冲突"
+          }
+        }
+      },
+      "post": {
+        "operationId": "postDecisions",
+        "summary": "保存pending建议、风险及服务端业务基线/证据快照，金额可未知但不能接受",
+        "description": "保存pending建议、风险及服务端业务基线/证据快照，金额可未知但不能接受",
+        "parameters": [
+          {
+            "name": "shop_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Envelope"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/DecisionRecord"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "无效参数"
+          },
+          "404": {
+            "description": "本店资源不存在"
+          },
+          "409": {
+            "description": "请求幂等、版本、运行状态或预算冲突"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecisionInput"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/shops/{shop_id}/decisions/{decision_id}": {
+      "get": {
+        "operationId": "getDecisionsDecisionId",
+        "summary": "建议版本、基线/来源、假设情景、当前资金门槛、人工动作及最近10次反馈",
+        "description": "建议版本、基线/来源、假设情景、当前资金门槛、人工动作及最近10次反馈",
+        "parameters": [
+          {
+            "name": "shop_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "decision_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Envelope"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/DecisionView"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "无效参数"
+          },
+          "404": {
+            "description": "本店资源不存在"
+          },
+          "409": {
+            "description": "请求幂等、版本、运行状态或预算冲突"
+          }
+        }
+      },
+      "patch": {
+        "operationId": "patchDecisionsDecisionId",
+        "summary": "按version修正pending草稿；接受须完整假设、预算及params_hash；人工接受/拒绝/取消/登记实际执行。行动登记不下单、不改库存；超预算事实如实记录并标记",
+        "description": "按version修正pending草稿；接受须完整假设、预算及params_hash；人工接受/拒绝/取消/登记实际执行。行动登记不下单、不改库存；超预算事实如实记录并标记",
+        "parameters": [
+          {
+            "name": "shop_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "decision_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Envelope"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/DecisionRecord"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "无效参数"
+          },
+          "404": {
+            "description": "本店资源不存在"
+          },
+          "409": {
+            "description": "请求幂等、版本、运行状态或预算冲突"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecisionPatch"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/shops/{shop_id}/decisions/{decision_id}/evaluate": {
+      "post": {
+        "operationId": "postDecisionsDecisionIdEvaluate",
+        "summary": "手动记录实际成交观察，未到期为interim，到期后evaluated；不编造实际毛利或因果关系；幂等",
+        "description": "手动记录实际成交观察，未到期为interim，到期后evaluated；不编造实际毛利或因果关系；幂等",
+        "parameters": [
+          {
+            "name": "shop_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "decision_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Envelope"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/DecisionFeedbackView"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "无效参数"
+          },
+          "404": {
+            "description": "本店资源不存在"
+          },
+          "409": {
+            "description": "请求幂等、版本、运行状态或预算冲突"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecisionEvaluationInput"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/shops/{shop_id}/decisions/{decision_id}/feedback/{feedback_id}": {
+      "get": {
+        "operationId": "getDecisionsDecisionIdFeedbackFeedbackId",
+        "summary": "DecisionFeedbackView",
+        "description": "",
+        "parameters": [
+          {
+            "name": "shop_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "decision_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "feedback_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Envelope"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/DecisionFeedbackView"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "无效参数"
+          },
+          "404": {
+            "description": "本店资源不存在"
+          },
+          "409": {
+            "description": "请求幂等、版本、运行状态或预算冲突"
+          }
+        }
+      }
+    },
+    "/api/v1/shops/{shop_id}/decisions/{decision_id}/revisions/{revision_id}": {
+      "get": {
+        "operationId": "getDecisionsDecisionIdRevisionsRevisionId",
+        "summary": "DecisionRevisionResult",
+        "description": "",
+        "parameters": [
+          {
+            "name": "shop_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "decision_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "revision_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Envelope"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/DecisionRevisionResult"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "无效参数"
+          },
+          "404": {
+            "description": "本店资源不存在"
+          },
+          "409": {
+            "description": "请求幂等、版本、运行状态或预算冲突"
+          }
+        }
+      }
+    },
+    "/api/v1/shops/{shop_id}/analytics/profit": {
+      "get": {
+        "operationId": "getAnalyticsProfit",
+        "summary": "成交订单集合截至查询时退款、净销售；缺销售成本，毛利和毛利率null",
+        "description": "成交订单集合截至查询时退款、净销售；缺销售成本，毛利和毛利率null",
+        "parameters": [
+          {
+            "name": "shop_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "start_at",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "end_at",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "timezone",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "default": "Asia/Shanghai"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Envelope"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/ProfitAnalysis"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "无效参数"
+          },
+          "404": {
+            "description": "本店资源不存在"
+          },
+          "409": {
+            "description": "请求幂等、版本、运行状态或预算冲突"
+          }
+        }
+      }
+    },
+    "/api/v1/shops/{shop_id}/analytics/returns": {
+      "get": {
+        "operationId": "getAnalyticsReturns",
+        "summary": "退款订单率按成交订单集合，缺明细退货数量，件数退货率null；原因是人工登记",
+        "description": "退款订单率按成交订单集合，缺明细退货数量，件数退货率null；原因是人工登记",
+        "parameters": [
+          {
+            "name": "shop_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "start_at",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "end_at",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "timezone",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "default": "Asia/Shanghai"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Envelope"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/ReturnAnalysis"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "无效参数"
+          },
+          "404": {
+            "description": "本店资源不存在"
+          },
+          "409": {
+            "description": "请求幂等、版本、运行状态或预算冲突"
+          }
+        }
+      }
+    },
+    "/api/v1/shops/{shop_id}/analytics/period-comparison": {
+      "get": {
+        "operationId": "getAnalyticsPeriod-Comparison",
+        "summary": "等长窗口对比；默认等长上期；退款采用各成交订单集合口径",
+        "description": "等长窗口对比；默认等长上期；退款采用各成交订单集合口径",
+        "parameters": [
+          {
+            "name": "shop_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "start_at",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "end_at",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "timezone",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "default": "Asia/Shanghai"
+            }
+          },
+          {
+            "name": "previous_start_at",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "previous_end_at",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Envelope"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/PeriodComparison"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "无效参数"
+          },
+          "404": {
+            "description": "本店资源不存在"
+          },
+          "409": {
+            "description": "请求幂等、版本、运行状态或预算冲突"
           }
         }
       }
@@ -12422,6 +14035,1669 @@
         "type": "object",
         "additionalProperties": false,
         "properties": {}
+      },
+      "DecisionRevision": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "decision_id": {
+            "type": "integer"
+          },
+          "proposal_version": {
+            "type": "integer"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "decision_id",
+          "proposal_version",
+          "created_at"
+        ]
+      },
+      "StoreMemory": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "shop_id": {
+            "type": "integer"
+          },
+          "type": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          },
+          "source_conversation_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "source_message_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "source_excerpt": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "shop_id",
+          "type",
+          "key",
+          "value",
+          "source_conversation_id",
+          "source_message_id",
+          "source_excerpt",
+          "status",
+          "version",
+          "expires_at",
+          "created_at",
+          "updated_at"
+        ]
+      },
+      "StoreMemoryInput": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "type",
+          "key",
+          "value"
+        ],
+        "additionalProperties": false
+      },
+      "PersistentChatInput": {
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "client_request_id": {
+            "type": "string"
+          },
+          "retry_of_run_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "context": {
+            "$ref": "#/components/schemas/ChatContext"
+          },
+          "max_tokens": {
+            "type": "integer"
+          },
+          "temperature": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "context"
+        ],
+        "additionalProperties": false,
+        "description": "message与retry_of_run_id二选一；client_request_id或Idempotency-Key请求头必填。后端恢复历史，不接受客户端历史消息。"
+      },
+      "AgentRun": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "shop_id": {
+            "type": "integer"
+          },
+          "conversation_id": {
+            "type": "integer"
+          },
+          "client_request_id": {
+            "type": "string"
+          },
+          "user_message_id": {
+            "type": "integer"
+          },
+          "retry_of_run_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "partial_content": {
+            "type": "string"
+          },
+          "model_requests": {
+            "type": "integer"
+          },
+          "tool_executions": {
+            "type": "integer"
+          },
+          "prompt_tokens": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "completion_tokens": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "context_estimate": {
+            "type": "integer"
+          },
+          "error_code": {
+            "type": "string"
+          },
+          "error_message": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "shop_id",
+          "conversation_id",
+          "client_request_id",
+          "user_message_id",
+          "retry_of_run_id",
+          "status",
+          "model",
+          "partial_content",
+          "model_requests",
+          "tool_executions",
+          "prompt_tokens",
+          "completion_tokens",
+          "context_estimate",
+          "error_code",
+          "error_message",
+          "created_at",
+          "finished_at"
+        ]
+      },
+      "ChatContext": {
+        "type": "object",
+        "properties": {
+          "shop_id": {
+            "type": "integer"
+          },
+          "module": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "inventory_signal": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/InventorySignalContext"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "selected_product_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "selected_opportunity_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "selected_task_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "date_range": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChatDateRange"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "filters": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "shop_id",
+          "module",
+          "path"
+        ],
+        "additionalProperties": false
+      },
+      "ActualDecisionAction": {
+        "type": "object",
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "integer"
+          },
+          "unit_cost": {
+            "type": "integer"
+          },
+          "executed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "purchase_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "description",
+          "quantity",
+          "unit_cost"
+        ],
+        "additionalProperties": false
+      },
+      "Conversation": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "shop_id": {
+            "type": "integer"
+          },
+          "title": {
+            "type": "string"
+          },
+          "next_seq": {
+            "type": "integer"
+          },
+          "active_run_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "shop_id",
+          "title",
+          "next_seq",
+          "active_run_id",
+          "created_at",
+          "updated_at"
+        ]
+      },
+      "ConversationMessage": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "conversation_id": {
+            "type": "integer"
+          },
+          "seq": {
+            "type": "integer"
+          },
+          "run_id": {
+            "type": "integer"
+          },
+          "role": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "conversation_id",
+          "seq",
+          "run_id",
+          "role",
+          "created_at"
+        ]
+      },
+      "AgentToolCall": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "conversation_id": {
+            "type": "integer"
+          },
+          "run_id": {
+            "type": "integer"
+          },
+          "provider_call_id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "error_code": {
+            "type": "string"
+          },
+          "error_message": {
+            "type": "string"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "duration_ms": {
+            "type": "integer"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "conversation_id",
+          "run_id",
+          "provider_call_id",
+          "name",
+          "label",
+          "status",
+          "error_code",
+          "error_message",
+          "started_at",
+          "duration_ms",
+          "created_at",
+          "finished_at"
+        ]
+      },
+      "ConversationMessageView": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "conversation_id": {
+            "type": "integer"
+          },
+          "seq": {
+            "type": "integer"
+          },
+          "run_id": {
+            "type": "integer"
+          },
+          "role": {
+            "type": "string"
+          },
+          "content_json": {},
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "conversation_id",
+          "seq",
+          "run_id",
+          "role",
+          "content_json",
+          "created_at"
+        ]
+      },
+      "ConversationSummary": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "conversation_id": {
+            "type": "integer"
+          },
+          "version": {
+            "type": "integer"
+          },
+          "covered_until_seq": {
+            "type": "integer"
+          },
+          "method": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "conversation_id",
+          "version",
+          "covered_until_seq",
+          "method",
+          "created_at"
+        ]
+      },
+      "DecisionFeedbackView": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "shop_id": {
+            "type": "integer"
+          },
+          "decision_id": {
+            "type": "integer"
+          },
+          "owner_notes": {
+            "type": "string"
+          },
+          "interim": {
+            "type": "boolean"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "actual_outcome": {},
+          "evaluation": {}
+        },
+        "required": [
+          "id",
+          "shop_id",
+          "decision_id",
+          "owner_notes",
+          "interim",
+          "created_at",
+          "actual_outcome",
+          "evaluation"
+        ]
+      },
+      "DecisionEvaluationInput": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer"
+          },
+          "owner_notes": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "version"
+        ],
+        "additionalProperties": false
+      },
+      "AgentRunView": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "shop_id": {
+            "type": "integer"
+          },
+          "conversation_id": {
+            "type": "integer"
+          },
+          "client_request_id": {
+            "type": "string"
+          },
+          "user_message_id": {
+            "type": "integer"
+          },
+          "retry_of_run_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "partial_content": {
+            "type": "string"
+          },
+          "model_requests": {
+            "type": "integer"
+          },
+          "tool_executions": {
+            "type": "integer"
+          },
+          "prompt_tokens": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "completion_tokens": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "context_estimate": {
+            "type": "integer"
+          },
+          "error_code": {
+            "type": "string"
+          },
+          "error_message": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "tool_calls": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AgentToolCallView"
+            }
+          },
+          "page_context": {}
+        },
+        "required": [
+          "id",
+          "shop_id",
+          "conversation_id",
+          "client_request_id",
+          "user_message_id",
+          "retry_of_run_id",
+          "status",
+          "model",
+          "partial_content",
+          "model_requests",
+          "tool_executions",
+          "prompt_tokens",
+          "completion_tokens",
+          "context_estimate",
+          "error_code",
+          "error_message",
+          "created_at",
+          "finished_at",
+          "tool_calls",
+          "page_context"
+        ]
+      },
+      "StoreMemoryPatch": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "type": "string"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "version",
+          "status"
+        ],
+        "additionalProperties": false
+      },
+      "AgentToolCallView": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "run_id": {
+            "type": "integer"
+          },
+          "provider_call_id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "arguments": {},
+          "result": {},
+          "status": {
+            "type": "string"
+          },
+          "error_code": {
+            "type": "string"
+          },
+          "error_message": {
+            "type": "string"
+          },
+          "duration_ms": {
+            "type": "integer"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "run_id",
+          "provider_call_id",
+          "name",
+          "label",
+          "arguments",
+          "result",
+          "status",
+          "error_code",
+          "error_message",
+          "duration_ms",
+          "created_at"
+        ]
+      },
+      "ChatDateRange": {
+        "type": "object",
+        "properties": {
+          "start": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "end": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "start",
+          "end"
+        ]
+      },
+      "DecisionRecord": {
+        "type": "object",
+        "properties": {
+          "product_id": {
+            "type": "integer"
+          },
+          "sku_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "opportunity_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "problem": {
+            "type": "string"
+          },
+          "recommendation": {
+            "type": "string"
+          },
+          "risks": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "expected_units": {
+            "type": "integer"
+          },
+          "evaluation_days": {
+            "type": "integer"
+          },
+          "quantity": {
+            "type": "integer"
+          },
+          "unit_cost": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sale_price": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "budget_max": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "type": "integer"
+          },
+          "shop_id": {
+            "type": "integer"
+          },
+          "source": {
+            "type": "string"
+          },
+          "source_run_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "source_call_id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer"
+          },
+          "proposal_version": {
+            "type": "integer"
+          },
+          "params_hash": {
+            "type": "string"
+          },
+          "approved_params_hash": {
+            "type": "string"
+          },
+          "accepted_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "executed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "evaluation_due_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "last_feedback_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "note": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "product_id",
+          "sku_id",
+          "opportunity_id",
+          "problem",
+          "recommendation",
+          "risks",
+          "expected_units",
+          "evaluation_days",
+          "quantity",
+          "unit_cost",
+          "sale_price",
+          "budget_max",
+          "id",
+          "shop_id",
+          "source",
+          "source_run_id",
+          "source_call_id",
+          "status",
+          "version",
+          "proposal_version",
+          "params_hash",
+          "approved_params_hash",
+          "accepted_at",
+          "executed_at",
+          "evaluation_due_at",
+          "last_feedback_id",
+          "note",
+          "created_at",
+          "updated_at"
+        ]
+      },
+      "ConversationInput": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "DecisionInput": {
+        "type": "object",
+        "properties": {
+          "product_id": {
+            "type": "integer"
+          },
+          "sku_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "opportunity_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "problem": {
+            "type": "string"
+          },
+          "recommendation": {
+            "type": "string"
+          },
+          "risks": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "expected_units": {
+            "type": "integer"
+          },
+          "evaluation_days": {
+            "type": "integer"
+          },
+          "quantity": {
+            "type": "integer"
+          },
+          "unit_cost": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sale_price": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "budget_max": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "product_id",
+          "problem",
+          "recommendation",
+          "expected_units",
+          "evaluation_days"
+        ],
+        "additionalProperties": false
+      },
+      "DecisionPatch": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer"
+          },
+          "params_hash": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "proposal": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DecisionProposal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "actual_action": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ActualDecisionAction"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "note": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "version"
+        ],
+        "additionalProperties": false
+      },
+      "DecisionProposal": {
+        "type": "object",
+        "properties": {
+          "product_id": {
+            "type": "integer"
+          },
+          "sku_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "opportunity_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "problem": {
+            "type": "string"
+          },
+          "recommendation": {
+            "type": "string"
+          },
+          "risks": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "expected_units": {
+            "type": "integer"
+          },
+          "evaluation_days": {
+            "type": "integer"
+          },
+          "quantity": {
+            "type": "integer"
+          },
+          "unit_cost": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sale_price": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "budget_max": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "product_id",
+          "problem",
+          "recommendation",
+          "expected_units",
+          "evaluation_days"
+        ],
+        "additionalProperties": false
+      },
+      "DecisionView": {
+        "type": "object",
+        "properties": {
+          "product_id": {
+            "type": "integer"
+          },
+          "sku_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "opportunity_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "problem": {
+            "type": "string"
+          },
+          "recommendation": {
+            "type": "string"
+          },
+          "risks": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "expected_units": {
+            "type": "integer"
+          },
+          "evaluation_days": {
+            "type": "integer"
+          },
+          "quantity": {
+            "type": "integer"
+          },
+          "unit_cost": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sale_price": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "budget_max": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "type": "integer"
+          },
+          "shop_id": {
+            "type": "integer"
+          },
+          "source": {
+            "type": "string"
+          },
+          "source_run_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "source_call_id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer"
+          },
+          "proposal_version": {
+            "type": "integer"
+          },
+          "params_hash": {
+            "type": "string"
+          },
+          "approved_params_hash": {
+            "type": "string"
+          },
+          "accepted_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "executed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "evaluation_due_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "last_feedback_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "note": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "baseline": {},
+          "evidence": {},
+          "actual_action": {},
+          "scenarios": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BusinessScenario"
+            }
+          },
+          "budget_gate": {
+            "$ref": "#/components/schemas/BudgetGate"
+          },
+          "missing_fields": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "feedback": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DecisionFeedbackView"
+            }
+          },
+          "revisions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DecisionRevision"
+            }
+          }
+        },
+        "required": [
+          "product_id",
+          "sku_id",
+          "opportunity_id",
+          "problem",
+          "recommendation",
+          "risks",
+          "expected_units",
+          "evaluation_days",
+          "quantity",
+          "unit_cost",
+          "sale_price",
+          "budget_max",
+          "id",
+          "shop_id",
+          "source",
+          "source_run_id",
+          "source_call_id",
+          "status",
+          "version",
+          "proposal_version",
+          "params_hash",
+          "approved_params_hash",
+          "accepted_at",
+          "executed_at",
+          "evaluation_due_at",
+          "last_feedback_id",
+          "note",
+          "created_at",
+          "updated_at",
+          "baseline",
+          "evidence",
+          "actual_action",
+          "scenarios",
+          "budget_gate",
+          "missing_fields",
+          "feedback",
+          "revisions"
+        ]
+      },
+      "DecisionFeedback": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "shop_id": {
+            "type": "integer"
+          },
+          "decision_id": {
+            "type": "integer"
+          },
+          "owner_notes": {
+            "type": "string"
+          },
+          "interim": {
+            "type": "boolean"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "shop_id",
+          "decision_id",
+          "owner_notes",
+          "interim",
+          "created_at"
+        ]
+      },
+      "ConversationSummaryResult": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "covered_until_seq": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "method": {
+            "type": "string"
+          },
+          "summary": {},
+          "original_messages_preserved": {
+            "const": true
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "DecisionRevisionResult": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "proposal_version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "snapshot": {},
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "ProfitAnalysis": {
+        "type": "object",
+        "additionalProperties": true
+      },
+      "ReturnAnalysis": {
+        "type": "object",
+        "additionalProperties": true
+      },
+      "PeriodComparison": {
+        "type": "object",
+        "additionalProperties": true
+      },
+      "StoreProfileView": {
+        "$ref": "#/components/schemas/StoreProfile"
       }
     }
   }

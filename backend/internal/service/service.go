@@ -5,19 +5,26 @@ import (
 	"bizpilot/internal/types"
 	"context"
 	"encoding/json"
+	"os"
 	"strconv"
 	"strings"
+	"sync"
 	_ "time/tzdata"
 )
 
 // Service 负责业务校验与用例编排，仓储是唯一持久化入口。
 type Service struct {
-	repo *repo.Repository
-	chat types.ChatModel
+	repo          *repo.Repository
+	chat          types.ChatModel
+	agentCancels  sync.Map
+	contextBudget int
 }
 
 func New(repository *repo.Repository, models ...types.ChatModel) *Service {
-	s := &Service{repo: repository}
+	s := &Service{repo: repository, contextBudget: 65536}
+	if value, err := strconv.Atoi(os.Getenv("AGENT_CONTEXT_BUDGET")); err == nil && value >= 16384 && value <= 262144 {
+		s.contextBudget = value
+	}
 	if len(models) > 0 {
 		s.chat = models[0]
 	}

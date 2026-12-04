@@ -55,6 +55,7 @@ func New(cfg llm.Config) (*Client, error) {
 	}
 	return &Client{inventoryModel: agentModel, plain: plain, endpoint: strings.TrimRight(strings.TrimSpace(cfg.BaseURL), "/") + "/chat/completions", apiKey: strings.TrimSpace(cfg.APIKey), model: strings.TrimSpace(cfg.Model), timeout: cfg.Timeout, http: cfg.HTTPClient}, nil
 }
+func (c *Client) ModelName() string                       { return c.model }
 func (c *Client) InventoryModel() einomodel.BaseChatModel { return c.inventoryModel }
 func (c *Client) Chat(ctx context.Context, in llm.ChatRequest) (*llm.ChatResponse, error) {
 	return c.plain.Chat(ctx, in)

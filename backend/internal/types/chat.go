@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"time"
 )
 
 // 聊天请求----多轮对话由调用方携带完整 messages
@@ -29,10 +30,19 @@ type ShopChatInput struct {
 }
 
 type ChatContext struct {
-	ShopID          uint                    `json:"shop_id"`
-	Module          string                  `json:"module"`
-	Path            string                  `json:"path"`
-	InventorySignal *InventorySignalContext `json:"inventory_signal,omitempty"`
+	ShopID                uint                    `json:"shop_id"`
+	Module                string                  `json:"module"`
+	Path                  string                  `json:"path"`
+	InventorySignal       *InventorySignalContext `json:"inventory_signal,omitempty"`
+	SelectedProductID     *uint                   `json:"selected_product_id,omitempty"`
+	SelectedOpportunityID *uint                   `json:"selected_opportunity_id,omitempty"`
+	SelectedTaskID        *uint                   `json:"selected_task_id,omitempty"`
+	DateRange             *ChatDateRange          `json:"date_range,omitempty"`
+	Filters               map[string]string       `json:"filters,omitempty"`
+}
+type ChatDateRange struct {
+	Start time.Time `json:"start"`
+	End   time.Time `json:"end"`
 }
 
 func (in ChatInput) LLMRequest() llm.ChatRequest {

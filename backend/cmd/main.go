@@ -57,6 +57,7 @@ func run() error {
 	services := service.New(repo.New(database), chat)
 	go services.RunDataTasks(ctx)
 	go services.RunBusinessTasks(ctx)
+	go services.RunAgentMaintenance(ctx)
 
 	router := http.NewRouter(services)
 	if err := router.Run(cfg.HTTPAddr); err != nil {
