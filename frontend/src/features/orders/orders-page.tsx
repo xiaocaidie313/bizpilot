@@ -1,3 +1,4 @@
+import { MerchandiseLabel } from '@/components/business/merchandise-image'
 import { formStrings, useListParams } from '@/lib/business-helpers'
 import { useCallback, useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
@@ -356,6 +357,7 @@ function OrderForm({ onDone }: { onDone: (id?: number) => void }) {
         </label>
       </div>
       <ErrorNotice error={products.error} retry={products.reload} />
+      {selected.data && <MerchandiseLabel title={selected.data.title}/>}
       {selected.data?.has_variants&&<label>选择颜色尺码<select aria-label="选择颜色尺码" value={skuId} onChange={e=>setSkuId(e.target.value)}><option value="">请选择规格</option>{selected.data.skus?.map(s=><option key={s.id} value={s.id} disabled={s.stock===0}>{s.color} / {s.size} · 库存 {s.stock}{s.stock===0?'（缺货）':''}</option>)}</select></label>}
       <ErrorNotice error={selected.error} retry={selected.reload}/>
       <p className="form-hint">选择器显示当前搜索的前 20 条结果，可继续输入关键词缩小范围。</p>
@@ -367,7 +369,7 @@ function OrderForm({ onDone }: { onDone: (id?: number) => void }) {
         {items.map((line) => (
           <div key={`${line.product.id}:${line.sku?.id??0}`}>
             <span>
-              <strong>{line.product.title}{line.sku?` · ${line.sku.color} / ${line.sku.size}`: ''}</strong>
+              <MerchandiseLabel title={line.product.title}><strong>{line.product.title}{line.sku?` · ${line.sku.color} / ${line.sku.size}`: ''}</strong></MerchandiseLabel>
               <small>
                 {money(line.product.price)} / 件 · 当前库存 {line.sku?.stock??line.product.stock}
               </small>
@@ -459,7 +461,7 @@ function OrderDetail({ id }: { id: number }) {
                 rows={o.items}
                 rowKey={(item, index) => item.id || `${item.product_id}-${index}`}
                 columns={[
-                  { key: 'title', label: '下单商品名称', render: (item) => item.product_title },
+                  { key: 'title', label: '下单商品名称', image: item => item.product_title, render: (item) => item.product_title },
                   { key: 'spec', label: '成交规格', render: (item) => item.sku_id ? `${item.color} / ${item.size} · SKU #${item.sku_id}` : '未分规格' },
                   { key: 'unit', label: '成交单价', render: (item) => money(item.unit_price) },
                   { key: 'quantity', label: '数量', render: (item) => item.quantity },

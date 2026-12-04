@@ -1,3 +1,4 @@
+import { MerchandiseLabel } from '@/components/business/merchandise-image'
 import { dateTime, money, number } from '@/lib/format'
 import { purchaseStatusLabels } from '@/lib/purchases'
 import type { ToolExecution } from './types'
@@ -47,7 +48,7 @@ export function PurchaseEvidence({ execution }: { execution: ToolExecution }) {
       {items.length ? <div className="chat-evidence-table"><table>
         <thead><tr><th>款式 / 采购规格</th><th>件数</th><th>采购进价</th><th>行金额</th></tr></thead>
         <tbody>{items.map(item => <tr key={String(item.id)}>
-          <td>{String(item.product_title ?? '')}<small>{item.sku_id ? `${String(item.color)} / ${String(item.size)} · SKU #${String(item.sku_id)}` : '未分规格'}</small></td>
+          <td><MerchandiseLabel title={String(item.product_title ?? '')}/><small>{item.sku_id ? `${String(item.color)} / ${String(item.size)} · SKU #${String(item.sku_id)}` : '未分规格'}</small></td>
           <td>{number(numeric(item.quantity))}</td>
           <td>{money(numeric(item.unit_cost))}</td>
           <td>{money(numeric(item.line_cost))}</td>

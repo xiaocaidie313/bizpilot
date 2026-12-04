@@ -1,3 +1,4 @@
+import { MerchandiseLabel } from '@/components/business/merchandise-image'
 import type { FormEvent, ReactNode } from 'react'
 import { useState } from 'react'
 import { AlertCircle, Inbox, LoaderCircle, RefreshCw } from 'lucide-react'
@@ -89,6 +90,7 @@ export interface Column<T> {
   label: string
   render: (row: T) => ReactNode
   right?: boolean
+  image?: (row: T) => string
 }
 export function DataTable<T>({
   rows,
@@ -117,7 +119,7 @@ export function DataTable<T>({
             <tr key={rowKey(row, index)}>
               {columns.map((column) => (
                 <td key={column.key} className={column.right ? 'align-right' : ''}>
-                  {column.render(row)}
+                  {column.image ? <MerchandiseLabel title={column.image(row)}>{column.render(row)}</MerchandiseLabel> : column.render(row)}
                 </td>
               ))}
             </tr>

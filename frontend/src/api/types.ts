@@ -89,9 +89,9 @@ export interface RadarTopic extends RadarTopicInput { id: number; shop_id: numbe
 export interface RadarObservation { id: number; observed_at: string; value: number; source_url: string; source_mode: string; note: string }
 export interface TrendAnalysis { current_samples: number; previous_samples: number; current_mean: number | null; previous_mean: number | null; growth: number | null; z_score: number | null; status: string; reason: string; eligible: boolean; start_at: string; end_at: string; previous_start_at: string }
 export interface RadarTopicDetail extends RadarTopic { observations: RadarObservation[]; analysis: TrendAnalysis }
-export interface Opportunity { id: number; shop_id: number; kind: string; source_id: number; product_id: number | null; title: string; status: string; version: number; rule_version: string; match_reasons: string[]; signal_active: boolean; signal_summary: string; last_scanned_at: string }
+export interface Opportunity { signal_tier: string; entry_mode: string; recommendation: string; assessment_reasons: string[]; risks: string[]; gross_profit: number | null; cost_coverage: number | null; id: number; shop_id: number; kind: string; source_id: number; product_id: number | null; title: string; status: string; version: number; rule_version: string; match_reasons: string[]; signal_active: boolean; signal_summary: string; last_scanned_at: string }
 export interface OpportunityEvidence { id: number; kind: string; text: string; source_name: string; source_url: string; source_mode: string; observed_at: string }
-export interface OpportunityDetail extends Opportunity { evidence: OpportunityEvidence[]; evidence_total: number; tasks: BusinessTask[]; store_profile: StoreProfile }
+export interface OpportunityDetail extends Opportunity { dossier?: { as_of: string; related_product_count: number; counter_evidence_count: number; validation_hint: string; checks: string[]; products: {product_id:number; title:string; stock:number; price:number; current_units:number; previous_units:number; zero_stock_skus:number; profit:{order_count:number;customer_count:number;status:string; gross_profit:number|null; cost_coverage:number|null};inventory:{inventory_cost:number|null;unknown_quantity:number}}[] }; external_sources?: {id:number;provider:string;platform:string;title:string;trend_reason:string;last_seen_at:string;growth:number|null}[]; hotspot?: { snapshot_count:number; provider: string; platform: string; trend_reason: string; last_seen_at: string; growth: number | null; snapshots: { id: number }[] }; evidence: OpportunityEvidence[]; evidence_total: number; tasks: BusinessTask[]; store_profile: StoreProfile }
 export interface BusinessTaskInput {
   title: string; objective: string; product_id: Id; sku_id?: Id; target_units: number; budget_max: number
   observation_days: number; check_every_minutes: number; quantity: number; unit_cost: number; sale_price: number; assumed_sell_bps: number
@@ -362,3 +362,6 @@ export interface ImportError {
   message: string
   field?: string
 }
+
+export interface RadarProductEvaluation { signal_tier: string; product_id: number; title: string; current_units: number; previous_units: number; units_growth: number | null; sales_share: number; matched_kind: string; reasons: string[] }
+export interface RadarScanResult { internal_watch: number; internal_established: number; external_pool_count:number; external_filtered:number; internal_candidates: number; external_candidates: number; unmatched_topics: number; insufficient_topics: number; scanned_at: string; window: { start_at: string; end_at: string; previous_start_at: string }; internal_evaluations: RadarProductEvaluation[] }

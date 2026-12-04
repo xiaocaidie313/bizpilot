@@ -1,3 +1,4 @@
+import { MerchandiseImage } from '@/components/business/merchandise-image'
 import { formStrings, useListParams } from '@/lib/business-helpers'
 import { useCallback, useMemo, useState, useEffect } from 'react'
 import type { FormEvent } from 'react'
@@ -208,6 +209,7 @@ export function ProductsPage() {
                       {
                         key: 'title',
                         label: '商品名称',
+                        image: p => p.title,
                         render: (p) => (
                           <button className="text-link" onClick={() => { usePageContextStore.getState().set(contextScope, { ...usePageContextStore.getState().contexts[contextScope], selected_product_id: p.id }); setDetail(p.id) }}>
                             {p.title || '未提供名称'}
@@ -301,6 +303,7 @@ function ProductForm({ product, onDone }: { product?: Product; onDone: () => voi
     }catch(error){setValidation(error)}
   }
   return <form className="business-form" onSubmit={submit}>
+    {product && <MerchandiseImage title={product.title} className="merchandise-preview" />}
     <label>商品名称<Input name="title" aria-label="商品名称" required maxLength={200} defaultValue={product?.title??''}/></label>
     <label>商品描述<Textarea name="description" aria-label="商品描述" defaultValue={product?.description??''}/></label>
     <label>售价（元）<Input name="price" aria-label="售价（元）" required inputMode="decimal" defaultValue={product?(product.price/100).toFixed(2):''}/></label>
@@ -321,6 +324,7 @@ function ProductDetail({ id }: { id: number }) {
   return (
     <ResourceView resource={product}>
       {(p) => (<>
+        <MerchandiseImage title={p.title} className="merchandise-hero" eager />
         <dl className="detail-grid">
           <dt>商品编号</dt>
           <dd>#{p.id}</dd>

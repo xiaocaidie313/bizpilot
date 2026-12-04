@@ -12,10 +12,12 @@ export function normalizeApiBase(value: string) {
 }
 const envShop = Number(import.meta.env.VITE_SHOP_ID)
 const defaults = {
+  preset: import.meta.env.VITE_CONNECTION_PRESET?.trim() || '',
   apiBase: import.meta.env.VITE_API_BASE_URL || '/api/v1',
   shopId: Number.isSafeInteger(envShop) && envShop > 0 ? envShop : 1,
 }
 interface ConnectionState {
+  preset: string
   apiBase: string
   shopId: number
   revision: number
@@ -35,9 +37,12 @@ export const useConnectionStore = create<ConnectionState>()(
     }),
     {
       name: 'bizpilot-connection-v1',
-      partialize: ({ apiBase, shopId }) => ({ apiBase, shopId }),
+      partialize: ({ apiBase, shopId, preset }) => ({ apiBase, shopId, preset }),
       merge: (saved, current) => {
         const value = saved as Partial<ConnectionState> | undefined
+        // A new local data preset replaces the previous saved connection once.
+        // Later manual changes retain this preset and survive refreshes.
+        if (defaults.preset && value?.preset !== defaults.preset) return current
         try {
           return {
             ...current,

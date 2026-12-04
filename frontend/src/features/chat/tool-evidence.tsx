@@ -1,3 +1,4 @@
+import { MerchandiseLabel } from '@/components/business/merchandise-image'
 import { Check, CircleAlert, LoaderCircle, Search } from 'lucide-react'
 import { dateTime, money, number } from '@/lib/format'
 import type { ToolExecution } from './types'
@@ -69,7 +70,7 @@ function ToolResult({ execution }: { execution: ToolExecution }) {
     </dl> : rows.length ? <div className="chat-evidence-table"><table>
       <thead><tr><th>商品</th><th>{ranking ? '销量' : '库存'}</th><th>{ranking ? '销售额' : '售价'}</th></tr></thead>
       <tbody>{rows.map((row, i) => <tr key={String(row.id ?? row.product_id ?? i)}>
-        <td>{String(row.title ?? row.product_title ?? '未命名商品')}<small>#{String(row.id ?? row.product_id ?? '')}</small></td>
+        <td><MerchandiseLabel title={String(row.title ?? row.product_title ?? '未命名商品')}/><small>#{String(row.id ?? row.product_id ?? '')}</small></td>
         <td>{number(numeric(ranking ? row.quantity : row.stock))}</td>
         <td>{money(numeric(ranking ? row.sales_amount : row.price))}</td>
       </tr>)}</tbody>

@@ -557,3 +557,22 @@
   .overview-stats > div > .overview-stat-heading > span { font-size: 12px; }
   .overview-stat-icon { width: 24px; height: 24px; }
 }
+
+/* Shared local clothing photos in product, order, procurement and evidence views. */
+.merchandise-cell { display: inline-flex; align-items: center; gap: 12px; max-width: 100%; vertical-align: middle; }
+.merchandise-cell-label { min-width: 0; overflow-wrap: anywhere; }
+.merchandise-image { display: block; width: 52px; height: 66px; flex: 0 0 auto; object-fit: cover; object-position: center 35%; border: 1px solid var(--border); border-radius: 7px; background: var(--muted); }
+.merchandise-cell .text-link { text-align: left; }
+.merchandise-hero { width: 100%; height: 300px; object-fit: contain; object-position: center; margin: 0 0 20px; border-radius: 12px; background: var(--muted); }
+.merchandise-preview { width: 128px; height: 160px; object-fit: contain; }
+.chat-evidence-table .merchandise-cell { gap: 8px; }
+.chat-evidence-table .merchandise-image { width: 38px; height: 48px; }
+.inventory-signal-heading > strong .merchandise-cell { display: flex; }
+.hotspot-cover { position: relative; }
+.hotspot-cover .merchandise-image { width: 100%; height: 100%; border: 0; border-radius: 0; }
+.hotspot-cover-caption { position: absolute; left: 0; right: 0; bottom: 0; padding: 3px 2px; font-size: 10px; text-align: center; background: rgb(255 255 255 / 82%); color: #36564a; }
+@media (max-width: 640px) {
+  .merchandise-cell { gap: 8px; }
+  .merchandise-image { width: 42px; height: 54px; }
+  .merchandise-hero { height: 240px; }
+}

@@ -23,7 +23,7 @@ export function ProductMetricsWorkspace() {
       <ResourceView resource={metrics}>{result => <>
         <p className="form-hint">本期：{dateTime(result.meta?.start_at)} 至 {dateTime(result.meta?.end_at)}（不含截止时刻）。</p>
         <DataTable rows={result.data} rowKey={r => r.product_id} columns={[
-          { key: 'title', label: '款式', render: r => <button className="text-link" title="设为助手分析对象" onClick={() => { const scope = `${shop}:/products`; usePageContextStore.getState().set(scope, { ...usePageContextStore.getState().contexts[scope], selected_product_id: r.product_id }) }}>{r.title}</button> },
+          { key: 'title', label: '款式', image: r => r.title, render: r => <button className="text-link" title="设为助手分析对象" onClick={() => { const scope = `${shop}:/products`; usePageContextStore.getState().set(scope, { ...usePageContextStore.getState().contexts[scope], selected_product_id: r.product_id }) }}>{r.title}</button> },
           { key: 'units', label: '本期 / 上期件数', render: r => `${r.current_units} / ${r.previous_units}` },
           { key: 'growth', label: '销量增长', render: r => `${percent(r.units_growth)}${r.growth_reason === 'low_baseline' ? ' · 低基数' : r.growth_reason === 'no_baseline' ? ' · 无基数' : ''}` },
           { key: 'sales', label: '本期成交额', render: r => money(r.current_revenue) },

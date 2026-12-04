@@ -343,7 +343,7 @@ function CustomerPreferences({ id }: { id: number }) {
           rows={Array.isArray(p.records) ? p.records : []}
           rowKey={(r) => r.product_id}
           columns={[
-            { key: 'title', label: '商品', render: (r) => r.product_title },
+            { key: 'title', label: '商品', image: r => r.product_title, render: (r) => r.product_title },
             { key: 'count', label: '购买次数', render: (r) => r.order_count },
             { key: 'quantity', label: '累计数量', render: (r) => r.quantity },
             { key: 'amount', label: '明细金额', render: (r) => money(r.sales_amount) },

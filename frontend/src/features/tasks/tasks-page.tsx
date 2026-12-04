@@ -1,3 +1,4 @@
+import { MerchandiseLabel } from '@/components/business/merchandise-image'
 import { useCallback, useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { api } from '@/api/business'
@@ -79,6 +80,7 @@ export function BusinessTaskForm({ initial, seed, onDone, submitOverride }: { in
     <div className="form-grid">
       <label>搜索任务商品<Input aria-label="搜索任务商品" value={keyword} onChange={e => setKeyword(e.target.value)} /></label>
       <label>任务商品<select aria-label="任务商品" value={productID} onChange={e => { setProductID(e.target.value); setSkuID(''); const p = products.data?.data.find(p => p.id === Number(e.target.value)); setSalePrice(p ? String(p.price / 100) : '') }} required><option value="">请选择商品</option>{products.data?.data.map(p => <option key={p.id} value={p.id}>{p.title} · #{p.id}</option>)}</select></label>
+      {selected.data && <MerchandiseLabel title={selected.data.title}/>}
       {selected.data?.has_variants && <label>任务规格<select aria-label="任务规格" value={skuID} onChange={e => setSkuID(e.target.value)} required><option value="">请选择规格</option>{selected.data.skus?.map(s => <option key={s.id} value={s.id}>{s.color} / {s.size} · #{s.id}</option>)}</select></label>}
       <label>目标成交件数<Input name="target_units" aria-label="目标成交件数" type="number" min="1" max="100000000" step="1" required defaultValue={initial?.target_units ?? 5} /></label>
       <label>任务预算上限（元）<Input name="budget_max" aria-label="任务预算上限（元）" inputMode="decimal" required defaultValue={initial ? String(initial.budget_max / 100) : ''} /></label>

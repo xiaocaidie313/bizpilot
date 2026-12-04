@@ -1,0 +1,255 @@
+{
+  "version": "user-cloth-20261204",
+  "base": "/demo-assets/cloth/",
+  "default_assets": [
+    "cloth-01.png",
+    "cloth-02.png",
+    "cloth-03.png",
+    "cloth-04.png",
+    "cloth-05.png",
+    "cloth-06.png",
+    "cloth-07.png",
+    "cloth-08.png",
+    "cloth-09.png",
+    "cloth-10.png",
+    "cloth-11.png",
+    "cloth-12.png",
+    "cloth-13.png",
+    "cloth-14.png",
+    "cloth-15.png",
+    "cloth-16.png",
+    "cloth-17.png"
+  ],
+  "product_images": {
+    "重磅纯棉宽松T恤": "cloth-13.png",
+    "复古印花短袖T恤": "cloth-16.png",
+    "落肩连帽卫衣": "cloth-02.png",
+    "多口袋束脚工装裤": "cloth-05.png",
+    "复古直筒牛仔裤": "cloth-03.png",
+    "柔软圆领针织开衫": "cloth-02.png",
+    "高腰A字半身裙": "cloth-07.png",
+    "复古碎花连衣裙": "cloth-11.png",
+    "垂感简约长袖衬衫": "cloth-06.png",
+    "微廓形通勤西装": "cloth-01.png",
+    "牛津纺纽扣领衬衫": "cloth-01.png",
+    "细针圆领针织衫": "cloth-08.png",
+    "轻量保暖羽绒服": "cloth-14.png",
+    "立领摇粒绒外套": "cloth-10.png",
+    "双面呢长款大衣": "cloth-11.png"
+  },
+  "rules": [
+    {
+      "keywords": [
+        "鞋",
+        "靴",
+        "sneaker",
+        "canvas shoe"
+      ],
+      "assets": [
+        "cloth-15.png"
+      ]
+    },
+    {
+      "keywords": [
+        "鸭舌帽",
+        "棒球帽",
+        "骑士帽",
+        "帽子",
+        "马术帽"
+      ],
+      "assets": [
+        "cloth-06.png"
+      ]
+    },
+    {
+      "keywords": [
+        "围巾",
+        "流苏",
+        "scarf"
+      ],
+      "assets": [
+        "cloth-11.png"
+      ]
+    },
+    {
+      "keywords": [
+        "迷彩",
+        "工装裤",
+        "cargo"
+      ],
+      "assets": [
+        "cloth-05.png",
+        "cloth-04.png"
+      ]
+    },
+    {
+      "keywords": [
+        "牛仔裤",
+        "牛仔",
+        "denim",
+        "jeans"
+      ],
+      "assets": [
+        "cloth-03.png",
+        "cloth-04.png"
+      ]
+    },
+    {
+      "keywords": [
+        "西裤",
+        "西装裤",
+        "老钱风裤",
+        "垂坠"
+      ],
+      "assets": [
+        "cloth-09.png"
+      ]
+    },
+    {
+      "keywords": [
+        "格子裤",
+        "格纹裤",
+        "休闲裤",
+        "长裤",
+        "裤",
+        "pants"
+      ],
+      "assets": [
+        "cloth-12.png",
+        "cloth-09.png"
+      ]
+    },
+    {
+      "keywords": [
+        "半身裙",
+        "连衣裙",
+        "裙装",
+        "裙",
+        "dress",
+        "skirt"
+      ],
+      "assets": [
+        "cloth-07.png",
+        "cloth-11.png"
+      ]
+    },
+    {
+      "keywords": [
+        "羽绒",
+        "棉马甲",
+        "马甲",
+        "puffer",
+        "down jacket"
+      ],
+      "assets": [
+        "cloth-14.png",
+        "cloth-10.png"
+      ]
+    },
+    {
+      "keywords": [
+        "摇粒绒",
+        "毛绒",
+        "fleece"
+      ],
+      "assets": [
+        "cloth-10.png",
+        "cloth-13.png"
+      ]
+    },
+    {
+      "keywords": [
+        "针织",
+        "毛衣",
+        "绒感",
+        "sweater",
+        "knit"
+      ],
+      "assets": [
+        "cloth-08.png",
+        "cloth-02.png"
+      ]
+    },
+    {
+      "keywords": [
+        "连帽",
+        "卫衣",
+        "帽衫",
+        "hoodie"
+      ],
+      "assets": [
+        "cloth-02.png",
+        "cloth-13.png"
+      ]
+    },
+    {
+      "keywords": [
+        "印花",
+        "涂鸦",
+        "摇滚",
+        "graphic"
+      ],
+      "assets": [
+        "cloth-16.png",
+        "cloth-07.png"
+      ]
+    },
+    {
+      "keywords": [
+        "T恤",
+        "t恤",
+        "t-shirt",
+        "短袖",
+        "上衣"
+      ],
+      "assets": [
+        "cloth-13.png",
+        "cloth-08.png",
+        "cloth-17.png"
+      ]
+    },
+    {
+      "keywords": [
+        "衬衫",
+        "西装",
+        "通勤",
+        "shirt",
+        "blouse",
+        "blazer"
+      ],
+      "assets": [
+        "cloth-01.png",
+        "cloth-06.png"
+      ]
+    },
+    {
+      "keywords": [
+        "外套",
+        "夹克",
+        "大衣",
+        "棉服",
+        "保暖",
+        "jacket",
+        "coat"
+      ],
+      "assets": [
+        "cloth-01.png",
+        "cloth-10.png",
+        "cloth-14.png"
+      ]
+    },
+    {
+      "keywords": [
+        "运动",
+        "健身",
+        "速干",
+        "户外",
+        "outdoor"
+      ],
+      "assets": [
+        "cloth-17.png",
+        "cloth-13.png"
+      ]
+    }
+  ]
+}

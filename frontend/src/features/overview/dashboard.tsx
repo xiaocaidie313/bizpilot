@@ -341,7 +341,7 @@ export function Dashboard({ salesOnly = false }: { salesOnly?: boolean }) {
               rowKey={(row) => row.product_id}
               columns={[
                 { key: 'id', label: '商品编号', render: (row) => `#${row.product_id}` },
-                { key: 'title', label: '商品名称', render: (row) => row.product_title },
+                { key: 'title', label: '商品名称', image: row => row.product_title, render: (row) => row.product_title },
                 {
                   key: 'quantity',
                   label: '成交数量',

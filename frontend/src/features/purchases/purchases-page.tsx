@@ -1,3 +1,4 @@
+import { MerchandiseLabel } from '@/components/business/merchandise-image'
 import { useCallback, useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Plus, RefreshCw } from 'lucide-react'
@@ -137,6 +138,7 @@ function PurchaseForm({ onDone }: { onDone: (id: number) => void }) {
         <option value="">请选择款式</option>
         {products.data?.data.map(product => <option key={product.id} value={product.id}>{product.title} · #{product.id}</option>)}
       </select></label>
+      {selected.data && <MerchandiseLabel title={selected.data.title}/>}
       {selected.data?.has_variants && <label>采购颜色尺码<select aria-label="采购颜色尺码" value={skuID} onChange={event => setSkuID(event.target.value)}>
         <option value="">请选择颜色尺码</option>
         {selected.data.skus?.map(sku => <option key={sku.id} value={sku.id}>{sku.color} / {sku.size} · 当前 {sku.stock} 件</option>)}
@@ -188,7 +190,7 @@ function PurchaseContents({ order }: { order: PurchaseOrder }) {
       <dt>备注</dt><dd>{order.note || '—'}</dd>
     </dl>
     <DataTable rows={order.items ?? []} rowKey={item => item.id} columns={[
-      { key: 'title', label: '款式', render: item => item.product_title },
+      { key: 'title', label: '款式', image: item => item.product_title, render: item => item.product_title },
       { key: 'sku', label: '采购规格', render: item => item.sku_id ? `${item.color} / ${item.size} · #${item.sku_id}` : '未分规格' },
       { key: 'quantity', label: '数量', render: item => item.quantity },
       { key: 'unit', label: '采购进价', render: item => money(item.unit_cost) },
