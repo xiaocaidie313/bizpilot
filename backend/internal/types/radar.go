@@ -60,23 +60,33 @@ type RadarTopicDetail struct {
 	Observations []RadarObservation `json:"observations"`
 	Analysis     TrendAnalysis      `json:"analysis"`
 }
+type OpportunityAssessment struct {
+	SignalTier        string   `json:"signal_tier"`
+	EntryMode         string   `json:"entry_mode"`
+	Recommendation    string   `json:"recommendation"`
+	AssessmentReasons []string `gorm:"serializer:json;type:text" json:"assessment_reasons"`
+	Risks             []string `gorm:"serializer:json;type:text" json:"risks"`
+	GrossProfit       *int64   `json:"gross_profit"`
+	CostCoverage      *float64 `json:"cost_coverage"`
+}
 type Opportunity struct {
-	ID            uint      `gorm:"primaryKey" json:"id"`
-	ShopID        uint      `gorm:"index;uniqueIndex:opportunity_source" json:"shop_id"`
-	Shop          Shop      `gorm:"foreignKey:ShopID" json:"-"`
-	Kind          string    `gorm:"uniqueIndex:opportunity_source" json:"kind"`
-	SourceID      uint      `gorm:"uniqueIndex:opportunity_source" json:"source_id"`
-	ProductID     *uint     `json:"product_id"`
-	Title         string    `json:"title"`
-	Status        string    `gorm:"index" json:"status"`
-	Version       uint      `json:"version"`
-	RuleVersion   string    `json:"rule_version"`
-	MatchReasons  []string  `gorm:"serializer:json;type:text" json:"match_reasons"`
-	SignalActive  bool      `json:"signal_active"`
-	SignalSummary string    `json:"signal_summary"`
-	LastScannedAt time.Time `json:"last_scanned_at"`
-	CreatedAt     time.Time `json:"created_at"`
-	UpdatedAt     time.Time `json:"updated_at"`
+	OpportunityAssessment `gorm:"embedded"`
+	ID                    uint      `gorm:"primaryKey" json:"id"`
+	ShopID                uint      `gorm:"index;uniqueIndex:opportunity_source" json:"shop_id"`
+	Shop                  Shop      `gorm:"foreignKey:ShopID" json:"-"`
+	Kind                  string    `gorm:"uniqueIndex:opportunity_source" json:"kind"`
+	SourceID              uint      `gorm:"uniqueIndex:opportunity_source" json:"source_id"`
+	ProductID             *uint     `json:"product_id"`
+	Title                 string    `json:"title"`
+	Status                string    `gorm:"index" json:"status"`
+	Version               uint      `json:"version"`
+	RuleVersion           string    `json:"rule_version"`
+	MatchReasons          []string  `gorm:"serializer:json;type:text" json:"match_reasons"`
+	SignalActive          bool      `json:"signal_active"`
+	SignalSummary         string    `json:"signal_summary"`
+	LastScannedAt         time.Time `json:"last_scanned_at"`
+	CreatedAt             time.Time `json:"created_at"`
+	UpdatedAt             time.Time `json:"updated_at"`
 }
 type OpportunityEvidence struct {
 	ID            uint        `gorm:"primaryKey" json:"id"`
@@ -99,6 +109,9 @@ type OpportunityEvidenceInput struct {
 	ObservedAt time.Time `json:"observed_at"`
 }
 type OpportunityDetail struct {
+	Dossier         RadarDossier         `json:"dossier"`
+	ExternalSources []RadarHotspotDetail `json:"external_sources"`
+	Hotspot         *RadarHotspotDetail  `json:"hotspot,omitempty"`
 	Opportunity
 	Evidence      []OpportunityEvidence `json:"evidence"`
 	EvidenceTotal int64                 `json:"evidence_total"`
@@ -110,10 +123,43 @@ type OpportunityPatch struct {
 	Status  string `json:"status"`
 }
 type RadarScanResult struct {
-	InternalCandidates int       `json:"internal_candidates"`
-	ExternalCandidates int       `json:"external_candidates"`
-	UnmatchedTopics    int       `json:"unmatched_topics"`
-	InsufficientTopics int       `json:"insufficient_topics"`
-	ScannedAt          time.Time `json:"scanned_at"`
-	RuleVersion        string    `json:"rule_version"`
+	InternalWatch       int                      `json:"internal_watch"`
+	InternalEstablished int                      `json:"internal_established"`
+	ExternalPoolCount   int                      `json:"external_pool_count"`
+	ExternalFiltered    int                      `json:"external_filtered"`
+	Window              MetricWindow             `json:"window"`
+	InternalEvaluations []RadarProductEvaluation `json:"internal_evaluations"`
+	InternalCandidates  int                      `json:"internal_candidates"`
+	ExternalCandidates  int                      `json:"external_candidates"`
+	UnmatchedTopics     int                      `json:"unmatched_topics"`
+	InsufficientTopics  int                      `json:"insufficient_topics"`
+	ScannedAt           time.Time                `json:"scanned_at"`
+	RuleVersion         string                   `json:"rule_version"`
+}
+
+type RadarProductEvaluation struct {
+	SignalTier    string   `json:"signal_tier"`
+	ProductID     uint     `json:"product_id"`
+	Title         string   `json:"title"`
+	CurrentUnits  int64    `json:"current_units"`
+	PreviousUnits int64    `json:"previous_units"`
+	UnitsGrowth   *float64 `json:"units_growth"`
+	SalesShare    float64  `json:"sales_share"`
+	MatchedKind   string   `json:"matched_kind"`
+	Reasons       []string `json:"reasons"`
+}
+
+type RadarBusinessContext struct {
+	ProductMetrics
+	Profit    ProfitSummary        `json:"profit"`
+	Inventory ProductInventoryCost `json:"inventory"`
+}
+type RadarDossier struct {
+	AsOf                 time.Time              `json:"as_of"`
+	Window               MetricWindow           `json:"window"`
+	Products             []RadarBusinessContext `json:"products"`
+	RelatedProductCount  int                    `json:"related_product_count"`
+	CounterEvidenceCount int64                  `json:"counter_evidence_count"`
+	Checks               []string               `json:"checks"`
+	ValidationHint       string                 `json:"validation_hint"`
 }

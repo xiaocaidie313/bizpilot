@@ -2,6 +2,7 @@ package service
 
 import (
 	"bizpilot/internal/repo"
+	"bizpilot/internal/trendapi"
 	"bizpilot/internal/types"
 	"context"
 	"encoding/json"
@@ -17,11 +18,12 @@ type Service struct {
 	repo          *repo.Repository
 	chat          types.ChatModel
 	agentCancels  sync.Map
+	trendClient   *trendapi.Client
 	contextBudget int
 }
 
 func New(repository *repo.Repository, models ...types.ChatModel) *Service {
-	s := &Service{repo: repository, contextBudget: 65536}
+	s := &Service{repo: repository, trendClient: trendapi.New(), contextBudget: 65536}
 	if value, err := strconv.Atoi(os.Getenv("AGENT_CONTEXT_BUDGET")); err == nil && value >= 16384 && value <= 262144 {
 		s.contextBudget = value
 	}

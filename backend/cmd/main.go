@@ -58,6 +58,7 @@ func run() error {
 	go services.RunDataTasks(ctx)
 	go services.RunBusinessTasks(ctx)
 	go services.RunAgentMaintenance(ctx)
+	go services.RunRadarCollector(ctx)
 
 	router := http.NewRouter(services)
 	if err := router.Run(cfg.HTTPAddr); err != nil {

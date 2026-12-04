@@ -68,6 +68,9 @@ func (r *Repository) SaveRadarCandidate(v *types.Opportunity) error {
 	v.Status = existing.Status
 	v.Version = existing.Version + 1
 	v.CreatedAt = existing.CreatedAt
+	if existing.EntryMode == "manual" {
+		v.EntryMode = "manual"
+	}
 	return normalize(r.db.Omit("Shop").Save(v).Error)
 }
 func (r *Repository) DeactivateRadarCandidates(shop uint, now time.Time) error {

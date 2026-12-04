@@ -70,6 +70,7 @@ func AutoMigrate(database *gorm.DB) error {
 		&types.PurchaseOrder{},
 		&types.PurchaseItem{},
 		&types.PurchaseReceipt{},
+		&types.RadarSource{}, &types.RadarCollection{}, &types.RadarHotspot{}, &types.RadarSnapshot{},
 		&types.RadarTopic{},
 		&types.RadarObservation{},
 		&types.Opportunity{},

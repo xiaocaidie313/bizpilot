@@ -12,10 +12,10 @@ import (
 	"unicode/utf8"
 )
 
-const radarRuleVersion = "radar-rules-v1"
+const radarRuleVersion = "radar-rules-v3"
 
 func radarMeta() types.Map {
-	return types.Map{"rule_version": radarRuleVersion, "external_source_mode": "manual_unverified", "external_fetch": false, "evidence_detail_limit": 30, "topic_history_days": 60, "probability": "not_estimated", "money_unit": "cent", "currency": "CNY"}
+	return types.Map{"rule_version": radarRuleVersion, "external_source_mode": "api_and_manual", "external_fetch": true, "evidence_detail_limit": 30, "topic_history_days": 60, "probability": "not_estimated", "money_unit": "cent", "currency": "CNY"}
 }
 func safeSourceURL(raw string) bool {
 	if raw == "" {
@@ -188,7 +188,7 @@ func validOpportunityStatus(s string) bool {
 	return s == "discovered" || s == "watching" || s == "investigating" || s == "validating" || s == "archived"
 }
 func (s *Service) ListOpportunities(ctx context.Context, shop uint, q types.Query) (types.Response, error) {
-	if err := checkQuery(q, "status", "page", "page_size"); err != nil {
+	if err := checkQuery(q, "status", "page", "page_size", "origin", "tier"); err != nil {
 		return types.Response{}, err
 	}
 	status := q.Query("status")
@@ -199,7 +199,15 @@ func (s *Service) ListOpportunities(ctx context.Context, shop uint, q types.Quer
 	if err != nil {
 		return types.Response{}, err
 	}
-	rows, page, err := s.repo.WithContext(ctx).ListOpportunities(shop, status, opt)
+	origin := q.Query("origin")
+	if origin != "" && origin != "internal" && origin != "external" {
+		return types.Response{}, bad("origin需internal或external")
+	}
+	tier := q.Query("tier")
+	if tier != "" && tier != "watch" && tier != "established" {
+		return types.Response{}, bad("tier需watch或established")
+	}
+	rows, page, err := s.repo.WithContext(ctx).ListRadarOpportunities(shop, status, origin, opt, tier)
 	return types.Response{Data: rows, Pagination: &page, Meta: radarMeta()}, err
 }
 func (s *Service) GetOpportunity(ctx context.Context, shop, id uint) (types.Response, error) {
@@ -220,7 +228,38 @@ func (s *Service) GetOpportunity(ctx context.Context, shop, id uint) (types.Resp
 		}
 		profile, err := tx.GetStoreProfile(shop)
 		v.StoreProfile = profileView(profile)
-		return err
+		if err != nil {
+			return err
+		}
+		now := time.Now()
+		products, e := productMetrics(tx, shop, metricWindow(7, now))
+		if e != nil {
+			return e
+		}
+		v.ExternalSources = []types.RadarHotspotDetail{}
+		if o.Kind == "external_hotspot" {
+			h, e := tx.RadarHotspot(shop, o.SourceID)
+			if e != nil {
+				return e
+			}
+			_, details, e := radarGroup(tx, shop, h, profile, products, now)
+			if e != nil {
+				return e
+			}
+			for i := range details {
+				if len(details[i].Snapshots) > 6 {
+					details[i].Snapshots = details[i].Snapshots[:6]
+				}
+			}
+			v.ExternalSources = details
+			if len(details) > 0 {
+				v.Hotspot = &details[0]
+			}
+		}
+		if e = buildRadarDossier(tx, shop, &v, products); e != nil {
+			return e
+		}
+		return nil
 	})
 	return types.Response{Data: v, Meta: radarMeta()}, err
 }
@@ -265,8 +304,9 @@ func (s *Service) ScanRadar(ctx context.Context, shop uint, m types.Mutation) (t
 			return nil, err
 		}
 		now := time.Now()
-		result := types.RadarScanResult{ScannedAt: now, RuleVersion: radarRuleVersion}
-		rows, err := productMetrics(tx, shop, metricWindow(7, now))
+		window := metricWindow(7, now)
+		result := types.RadarScanResult{ScannedAt: now, RuleVersion: radarRuleVersion, Window: window, InternalEvaluations: []types.RadarProductEvaluation{}}
+		rows, err := productMetrics(tx, shop, window)
 		if err != nil {
 			return nil, err
 		}
@@ -296,13 +336,49 @@ func (s *Service) ScanRadar(ctx context.Context, shop uint, m types.Mutation) (t
 			e.ObservedAt = now
 			return tx.CreateOpportunityEvidence(&e)
 		}
+		totalUnits := int64(0)
 		for _, r := range rows {
-			if r.PreviousUnits < 5 || r.CurrentUnits < 5 || r.UnitsGrowth == nil || *r.UnitsGrowth < .5 {
+			totalUnits += r.CurrentUnits
+		}
+		for _, r := range rows {
+			evaluation := evaluateRadarProduct(r, totalUnits)
+			result.InternalEvaluations = append(result.InternalEvaluations, evaluation)
+			if evaluation.MatchedKind == "" {
 				continue
 			}
-			summary := fmt.Sprintf("等长7天销量 %d→%d 件，增长%.1f%%；当前现货%d件，已建档零库存规格%d个", r.PreviousUnits, r.CurrentUnits, *r.UnitsGrowth*100, r.Stock, r.ZeroStockSKUs)
+			kind, label := "internal_bestseller", "店内畅销"
+			summary := fmt.Sprintf("最近7天成交%d件，占全店件数%.1f%%；现货%d件", r.CurrentUnits, float64(r.CurrentUnits)*100/float64(totalUnits), r.Stock)
+			if evaluation.MatchedKind == "internal_growth" {
+				kind, label = "internal_growth", "店内销量增长"
+				if r.UnitsGrowth != nil {
+					summary = fmt.Sprintf("等长7天销量 %d→%d 件，增长%.1f%%；当前现货%d件，已建档零库存规格%d个", r.PreviousUnits, r.CurrentUnits, *r.UnitsGrowth*100, r.Stock, r.ZeroStockSKUs)
+				} else {
+					summary = fmt.Sprintf("等长7天销量 %d→%d 件，增长基线不足；当前现货%d件", r.PreviousUnits, r.CurrentUnits, r.Stock)
+				}
+			}
 			id := r.ProductID
-			o := types.Opportunity{Kind: "internal_growth", SourceID: id, ProductID: &id, Title: r.Title + " · 店内销量增长", MatchReasons: []string{"来自本店实际销售商品"}, SignalSummary: summary}
+			o := types.Opportunity{Kind: kind, SourceID: id, ProductID: &id, Title: r.Title + " · " + label, MatchReasons: []string{"来自本店实际销售商品"}, SignalSummary: summary}
+			profit, profitErr := profitSnapshot(tx, shop, types.TimeRange{Start: metricWindow(7, now).Start, End: now}, id, nil)
+			if profitErr != nil {
+				return nil, profitErr
+			}
+			o.OpportunityAssessment = internalAssessment(profit, profileView(profile))
+			o.SignalTier = evaluation.SignalTier
+			o.EntryMode = "auto"
+			if evaluation.SignalTier == "watch" {
+				if o.Recommendation == "follow_up" {
+					o.Recommendation = "observe"
+				}
+				o.AssessmentReasons = append(o.AssessmentReasons, evaluation.Reasons...)
+				o.Risks = append(o.Risks, "小样本信号尚未达到原热点门槛，不能据此扩大采购")
+				o.Title = r.Title + " · 观察线索"
+				o.SignalSummary = evaluation.Reasons[0]
+			}
+			if evaluation.SignalTier == "watch" {
+				result.InternalWatch++
+			} else {
+				result.InternalEstablished++
+			}
 			e := types.OpportunityEvidence{Kind: "support", Text: summary + "。窗口截至" + now.Format(time.RFC3339) + "；成交未扣退款，不等于未来需求或销售毛利。", SourceName: "本店已成交订单快照", SourceMode: "internal_metric"}
 			if err = save(o, e); err != nil {
 				return nil, err
@@ -335,9 +411,39 @@ func (s *Service) ScanRadar(ctx context.Context, shop uint, m types.Mutation) (t
 			}
 			summary := fmt.Sprintf("%s：%s均值 %.2f→%.2f %s，增长%.1f%%；样本%d/%d天", t.Name, t.MetricName, *a.PreviousMean, *a.CurrentMean, t.Unit, *a.Growth*100, a.PreviousSamples, a.CurrentSamples)
 			o := types.Opportunity{Kind: "external_trend", SourceID: t.ID, Title: t.Name + " · 外部趋势待验证", MatchReasons: matches, SignalSummary: summary}
+			o.OpportunityAssessment = types.OpportunityAssessment{Recommendation: "observe", AssessmentReasons: []string{"手工外部来源未自动核验，先调查"}, Risks: []string{"热度不代表需求；采购报价及交期待确认"}}
 			e := types.OpportunityEvidence{Kind: "support", Text: summary + "。" + a.Reason + "；窗口" + a.PreviousStartAt.Format("2006-01-02") + "至" + a.EndAt.Format("2006-01-02") + "，仅手工来源观测，未自动核验，热度不等于购买需求。", SourceName: t.SourceName, SourceURL: t.SourceURL, SourceMode: "manual_unverified"}
 			if err = save(o, e); err != nil {
 				return nil, err
+			}
+			result.ExternalCandidates++
+		}
+		hotspots, e := tx.RadarHotspots(shop)
+		if e != nil {
+			return nil, e
+		}
+		result.ExternalPoolCount = len(hotspots)
+		groups := map[string]bool{}
+		for _, h := range hotspots {
+			groupKey := h.NormalizedTitle
+			if h.Mode == "monitor" {
+				groupKey = h.Platform + ":" + h.Identity
+			}
+			if groups[groupKey] {
+				continue
+			}
+			groups[groupKey] = true
+			o, eligible, e := externalGroupCandidate(tx, shop, h, profile, rows, now)
+			if e != nil {
+				return nil, e
+			}
+			if !eligible {
+				result.ExternalFiltered++
+				continue
+			}
+			evidence := types.OpportunityEvidence{Kind: "support", Text: o.SignalSummary + "；平台热度不等于本店购买需求。", SourceName: "同名热点来源组，详见各来源快照", SourceMode: "external_api"}
+			if e = save(o, evidence); e != nil {
+				return nil, e
 			}
 			result.ExternalCandidates++
 		}

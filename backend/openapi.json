@@ -8192,6 +8192,28 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "origin",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "internal",
+                "external"
+              ]
+            }
+          },
+          {
+            "name": "tier",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "watch",
+                "established"
+              ]
+            }
           }
         ],
         "responses": {
@@ -10471,6 +10493,410 @@
           },
           "409": {
             "description": "成本账户/批次与现货不一致，停止静默估算"
+          }
+        }
+      }
+    },
+    "/api/v1/shops/{shop_id}/radar/providers": {
+      "get": {
+        "operationId": "getradar_providers",
+        "tags": [
+          "Radar"
+        ],
+        "summary": "Read provider configuration flags without secrets",
+        "parameters": [
+          {
+            "name": "shop_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/RadarProviders"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/shops/{shop_id}/radar/sources": {
+      "get": {
+        "operationId": "getradar_sources",
+        "tags": [
+          "Radar"
+        ],
+        "summary": "List collection sources",
+        "parameters": [
+          {
+            "name": "shop_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/RadarSource"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "postradar_sources",
+        "tags": [
+          "Radar"
+        ],
+        "summary": "Create a source; does not immediately call a billed API",
+        "parameters": [
+          {
+            "name": "shop_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 128
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/RadarSource"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RadarSourceInput"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/shops/{shop_id}/radar/sources/{source_id}": {
+      "patch": {
+        "operationId": "patchradar_sources_source_id",
+        "tags": [
+          "Radar"
+        ],
+        "summary": "Enable or disable scheduling; clear block after checking provider billing",
+        "parameters": [
+          {
+            "name": "shop_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "source_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 128
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/RadarSource"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RadarSourcePatch"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/shops/{shop_id}/radar/sources/{source_id}/collections": {
+      "post": {
+        "operationId": "postradar_sources_source_id_collections",
+        "tags": [
+          "Radar"
+        ],
+        "summary": "Collect one billed page with required Idempotency-Key; never automatically paginate or retry",
+        "parameters": [
+          {
+            "name": "shop_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "source_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 128
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/RadarCollection"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/shops/{shop_id}/radar/collections": {
+      "get": {
+        "operationId": "getradar_collections",
+        "tags": [
+          "Radar"
+        ],
+        "summary": "Latest 50 collection receipts",
+        "parameters": [
+          {
+            "name": "shop_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/RadarCollection"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/shops/{shop_id}/radar/hotspots": {
+      "get": {
+        "operationId": "getradar_hotspots",
+        "tags": [
+          "Radar"
+        ],
+        "summary": "Latest 200 candidates with up to 60 snapshots per source item",
+        "parameters": [
+          {
+            "name": "shop_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/RadarHotspotDetail"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/shops/{shop_id}/radar/hotspots/{hotspot_id}/opportunities": {
+      "post": {
+        "operationId": "promoteRadarHotspot",
+        "tags": [
+          "Radar"
+        ],
+        "summary": "Explicitly observe a relevant fresh candidate; normalized title deduplication preserves source series",
+        "parameters": [
+          {
+            "name": "shop_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "hotspot_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created or existing observation opportunity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Opportunity"
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -14110,6 +14536,54 @@
           "updated_at": {
             "type": "string",
             "format": "date-time"
+          },
+          "recommendation": {
+            "type": "string",
+            "enum": [
+              "follow_up",
+              "observe",
+              "do_not_follow"
+            ]
+          },
+          "assessment_reasons": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "risks": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "gross_profit": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "cost_coverage": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "signal_tier": {
+            "type": "string",
+            "enum": [
+              "",
+              "watch",
+              "established"
+            ]
+          },
+          "entry_mode": {
+            "type": "string",
+            "enum": [
+              "",
+              "manual",
+              "auto"
+            ]
           }
         },
         "required": [
@@ -14284,6 +14758,66 @@
           },
           "store_profile": {
             "$ref": "#/components/schemas/StoreProfileView"
+          },
+          "recommendation": {
+            "type": "string",
+            "enum": [
+              "follow_up",
+              "observe",
+              "do_not_follow"
+            ]
+          },
+          "assessment_reasons": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "risks": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "gross_profit": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "cost_coverage": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "hotspot": {
+            "$ref": "#/components/schemas/RadarHotspotDetail"
+          },
+          "signal_tier": {
+            "type": "string",
+            "enum": [
+              "",
+              "watch",
+              "established"
+            ]
+          },
+          "entry_mode": {
+            "type": "string",
+            "enum": [
+              "",
+              "manual",
+              "auto"
+            ]
+          },
+          "dossier": {
+            "$ref": "#/components/schemas/RadarDossier"
+          },
+          "external_sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RadarHotspotDetail"
+            }
           }
         },
         "required": [
@@ -14345,6 +14879,44 @@
           },
           "rule_version": {
             "type": "string"
+          },
+          "internal_evaluations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RadarProductEvaluation"
+            }
+          },
+          "window": {
+            "type": "object",
+            "properties": {
+              "days": {
+                "type": "integer"
+              },
+              "start_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "end_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "previous_start_at": {
+                "type": "string",
+                "format": "date-time"
+              }
+            }
+          },
+          "internal_watch": {
+            "type": "integer"
+          },
+          "internal_established": {
+            "type": "integer"
+          },
+          "external_pool_count": {
+            "type": "integer"
+          },
+          "external_filtered": {
+            "type": "integer"
           }
         },
         "required": [
@@ -16699,6 +17271,457 @@
           "status",
           "missing_fields"
         ]
+      },
+      "RadarSourceInput": {
+        "type": "object",
+        "properties": {
+          "endpoint": {
+            "type": "string"
+          },
+          "keyword": {
+            "type": "string"
+          },
+          "interval_hours": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 168,
+            "default": 6
+          },
+          "daily_limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 12,
+            "default": 4
+          },
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "endpoint"
+        ]
+      },
+      "RadarSource": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/RadarSourceInput"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "integer"
+              },
+              "shop_id": {
+                "type": "integer"
+              },
+              "version": {
+                "type": "integer"
+              },
+              "next_run_at": {
+                "type": "string"
+              },
+              "blocked_reason": {
+                "type": "string"
+              },
+              "last_run_at": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "created_at": {
+                "type": "string"
+              }
+            }
+          }
+        ]
+      },
+      "RadarSourcePatch": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer"
+          },
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "version",
+          "enabled"
+        ]
+      },
+      "RadarCollection": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "shop_id": {
+            "type": "integer"
+          },
+          "source_id": {
+            "type": "integer"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "running",
+              "completed",
+              "failed",
+              "outcome_unknown"
+            ]
+          },
+          "request_id": {
+            "type": "string"
+          },
+          "cost": {
+            "type": "string",
+            "description": "Decimal major currency units; empty when receipt unknown"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "item_count": {
+            "type": "integer"
+          },
+          "has_more": {
+            "type": "boolean"
+          },
+          "error_code": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "finished_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "RadarSnapshot": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "shop_id": {
+            "type": "integer"
+          },
+          "hotspot_id": {
+            "type": "integer"
+          },
+          "collection_id": {
+            "type": "integer"
+          },
+          "heat": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "rank": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "metric": {
+            "type": "string"
+          },
+          "fetched_at": {
+            "type": "string"
+          },
+          "published_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "RadarHotspotDetail": {
+        "type": "object",
+        "properties": {
+          "image_url": {
+            "type": "string",
+            "description": "最近可用快照中的来源配图 HTTP(S) 地址；未提供时为空字符串。"
+          },
+          "id": {
+            "type": "integer"
+          },
+          "shop_id": {
+            "type": "integer"
+          },
+          "source_id": {
+            "type": "integer"
+          },
+          "identity": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "normalized_title": {
+            "type": "string"
+          },
+          "provider": {
+            "type": "string"
+          },
+          "platform": {
+            "type": "string"
+          },
+          "mode": {
+            "type": "string"
+          },
+          "keyword": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "metric": {
+            "type": "string"
+          },
+          "heat": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "rank": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "first_seen_at": {
+            "type": "string"
+          },
+          "last_seen_at": {
+            "type": "string"
+          },
+          "snapshots": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RadarSnapshot"
+            }
+          },
+          "growth": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "trend_status": {
+            "type": "string"
+          },
+          "trend_reason": {
+            "type": "string"
+          },
+          "match_reasons": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "related_product_ids": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            }
+          },
+          "category": {
+            "type": "string"
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "cluster_key": {
+            "type": "string"
+          },
+          "eligible": {
+            "type": "boolean"
+          },
+          "candidate_stage": {
+            "type": "string",
+            "enum": [
+              "collecting",
+              "unmatched",
+              "ready",
+              "stale"
+            ]
+          },
+          "snapshot_count": {
+            "type": "integer",
+            "description": "Number of snapshots used; opportunity detail shows at most six newest samples per source"
+          }
+        }
+      },
+      "RadarEndpoint": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "provider": {
+            "type": "string"
+          },
+          "platform": {
+            "type": "string"
+          },
+          "mode": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "price": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          }
+        }
+      },
+      "RadarProviders": {
+        "type": "object",
+        "properties": {
+          "endpoints": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RadarEndpoint"
+            }
+          },
+          "configured": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "boolean"
+            }
+          },
+          "collection": {
+            "type": "string"
+          },
+          "cluster_method": {
+            "type": "string"
+          }
+        }
+      },
+      "RadarProductEvaluation": {
+        "type": "object",
+        "properties": {
+          "product_id": {
+            "type": "integer"
+          },
+          "title": {
+            "type": "string"
+          },
+          "current_units": {
+            "type": "integer"
+          },
+          "previous_units": {
+            "type": "integer"
+          },
+          "units_growth": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "sales_share": {
+            "type": "number"
+          },
+          "matched_kind": {
+            "type": "string"
+          },
+          "reasons": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "signal_tier": {
+            "type": "string"
+          }
+        }
+      },
+      "RadarBusinessContext": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ProductMetrics"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "profit": {
+                "$ref": "#/components/schemas/ProfitSummary"
+              },
+              "inventory": {
+                "$ref": "#/components/schemas/ProductInventoryCost"
+              }
+            }
+          }
+        ]
+      },
+      "RadarDossier": {
+        "type": "object",
+        "properties": {
+          "as_of": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "window": {
+            "type": "object",
+            "properties": {
+              "days": {
+                "type": "integer"
+              },
+              "start_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "end_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "previous_start_at": {
+                "type": "string",
+                "format": "date-time"
+              }
+            }
+          },
+          "products": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RadarBusinessContext"
+            }
+          },
+          "related_product_count": {
+            "type": "integer"
+          },
+          "counter_evidence_count": {
+            "type": "integer"
+          },
+          "checks": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "validation_hint": {
+            "type": "string"
+          }
+        }
       }
     }
   }
