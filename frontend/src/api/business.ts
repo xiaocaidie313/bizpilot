@@ -20,8 +20,14 @@ import type {
   Preferences,
   Product,
   ProductInput,
+	 SKUInput,
+	 ProductSKU,
   ProductRanking,
   PurchaseSummary,
+  PurchaseOrder,
+  PurchaseInput,
+  PurchaseReceipt,
+  PurchaseStatus,
   Query,
   Refund,
   Review,
@@ -30,6 +36,17 @@ import type {
   StoreProfile,
   StoreProfileInput,
   TrendPoint,
+  ProductMetrics,
+  MetricDefinition,
+  DemoShopResult,
+  BusinessTaskInput,
+  BusinessTask,
+  BusinessTaskDetail,
+  RadarTopicInput,
+  RadarTopic,
+  RadarTopicDetail,
+  Opportunity,
+  OpportunityDetail,
 } from './types'
 
 async function list<T>(path: string, query: Query = {}, signal?: AbortSignal): Promise<Page<T>> {
@@ -61,6 +78,37 @@ async function entity<T>(path: string, signal?: AbortSignal) {
   return value
 }
 export const api = {
+  radarTopics: (shop: number, signal?: AbortSignal) => rows<RadarTopic>(shopPath(shop, 'radar/topics'), undefined, signal),
+  radarTopic: (shop: number, id: number, signal?: AbortSignal) => entity<RadarTopicDetail>(shopPath(shop, `radar/topics/${id}`), signal),
+  createRadarTopic: (shop: number, body: RadarTopicInput, key: string) => dataRequest<RadarTopic>(shopPath(shop, 'radar/topics'), { method: 'POST', body, idempotencyKey: key }),
+  addRadarObservation: (shop: number, id: number, body: { observed_at: string; value: number; source_url: string; note: string }, key: string) => dataRequest(shopPath(shop, `radar/topics/${id}/observations`), { method: 'POST', body, idempotencyKey: key }),
+  scanRadar: (shop: number, key: string) => dataRequest<{ internal_candidates: number; external_candidates: number; unmatched_topics: number; insufficient_topics: number }>(shopPath(shop, 'radar/scans'), { method: 'POST', body: {}, idempotencyKey: key }),
+  opportunities: (shop: number, query: Query, signal?: AbortSignal) => list<Opportunity>(shopPath(shop, 'opportunities'), query, signal),
+  opportunity: (shop: number, id: number, signal?: AbortSignal) => entity<OpportunityDetail>(shopPath(shop, `opportunities/${id}`), signal),
+  patchOpportunity: (shop: number, o: Opportunity, status: string, key: string) => dataRequest<Opportunity>(shopPath(shop, `opportunities/${o.id}`), { method: 'PATCH', body: { version: o.version, status }, idempotencyKey: key }),
+  addOpportunityEvidence: (shop: number, id: number, body: { kind: string; text: string; source_name: string; source_url: string; observed_at: string }, key: string) => dataRequest(shopPath(shop, `opportunities/${id}/evidence`), { method: 'POST', body, idempotencyKey: key }),
+  opportunityToTask: (shop: number, id: number, body: BusinessTaskInput, key: string) => dataRequest<BusinessTask>(shopPath(shop, `opportunities/${id}/tasks`), { method: 'POST', body, idempotencyKey: key }),
+  businessTasks: (shop: number, query: Query, signal?: AbortSignal) => list<BusinessTask>(shopPath(shop, 'business-tasks'), query, signal),
+  businessTask: (shop: number, id: number, signal?: AbortSignal) => entity<BusinessTaskDetail>(shopPath(shop, `business-tasks/${id}`), signal),
+  createBusinessTask: (shop: number, body: BusinessTaskInput, key: string) => dataRequest<BusinessTask>(shopPath(shop, 'business-tasks'), { method: 'POST', body, idempotencyKey: key }),
+  replanBusinessTask: (shop: number, id: number, body: BusinessTaskInput & { version: number }, key: string) => dataRequest<BusinessTask>(shopPath(shop, `business-tasks/${id}/replans`), { method: 'POST', body, idempotencyKey: key }),
+  patchBusinessTask: (shop: number, task: BusinessTask, status: string, key: string) => dataRequest<BusinessTask>(shopPath(shop, `business-tasks/${task.id}`), { method: 'PATCH', body: { version: task.version, status }, idempotencyKey: key }),
+  approveBusinessAction: (shop: number, task: BusinessTask, action: { id: number; params_hash: string }, key: string) => dataRequest(shopPath(shop, `business-actions/${action.id}/approvals`), { method: 'POST', body: { task_version: task.version, params_hash: action.params_hash }, idempotencyKey: key }),
+  executeBusinessAction: (shop: number, task: BusinessTask, action: { id: number; params_hash: string }, key: string) => dataRequest(shopPath(shop, `business-actions/${action.id}/executions`), { method: 'POST', body: { task_version: task.version, params_hash: action.params_hash }, idempotencyKey: key }),
+  observeBusinessTask: (shop: number, id: number, key: string) => dataRequest(shopPath(shop, `business-tasks/${id}/observations`), { method: 'POST', body: {}, idempotencyKey: key }),
+  createDemoShop: (seed: number, key: string) => dataRequest<DemoShopResult>('demo-shops', { method: 'POST', body: { seed }, idempotencyKey: key }),
+  productMetrics: (shop: number, query: Query, signal?: AbortSignal) => list<ProductMetrics>(shopPath(shop, 'metrics/products'), query, signal),
+  metricDefinitions: (shop: number, signal?: AbortSignal) => rows<MetricDefinition>(shopPath(shop, 'metrics/definitions'), undefined, signal),
+  purchaseOrders: (shop: number, query: Query, signal?: AbortSignal) =>
+    list<PurchaseOrder>(shopPath(shop, 'purchase-orders'), query, signal),
+  purchaseOrder: (shop: number, id: number, signal?: AbortSignal) =>
+    entity<PurchaseOrder>(shopPath(shop, `purchase-orders/${id}`), signal),
+  createPurchase: (shop: number, body: PurchaseInput, key: string) =>
+    dataRequest<PurchaseOrder>(shopPath(shop, 'purchase-orders'), { method: 'POST', body, idempotencyKey: key }),
+  updatePurchase: (shop: number, id: number, status: PurchaseStatus, key: string) =>
+    dataRequest<PurchaseOrder>(shopPath(shop, `purchase-orders/${id}`), { method: 'PATCH', body: { status }, idempotencyKey: key }),
+  receivePurchase: (shop: number, id: number, key: string) =>
+    dataRequest<PurchaseReceipt>(shopPath(shop, `purchase-orders/${id}/receipts`), { method: 'POST', body: {}, idempotencyKey: key }),
   storeProfile: (shop: number, signal?: AbortSignal) =>
     entity<StoreProfile>(shopPath(shop, 'profile'), signal),
   saveStoreProfile: (shop: number, body: StoreProfileInput, key: string) =>
@@ -84,10 +132,12 @@ export const api = {
     entity<Product>(shopPath(shop, `products/${id}`), signal),
   createProduct: (shop: number, body: ProductInput) =>
     dataRequest<Product>(shopPath(shop, 'products'), { method: 'POST', body }),
-  updateProduct: (shop: number, id: number, body: Omit<ProductInput, 'stock'>) =>
+  updateProduct: (shop: number, id: number, body: Pick<ProductInput, 'title' | 'description' | 'price'>) =>
     dataRequest<Product>(shopPath(shop, `products/${id}`), { method: 'PATCH', body }),
   deleteProduct: (shop: number, id: number) =>
     dataRequest<void>(shopPath(shop, `products/${id}`), { method: 'DELETE' }),
+  createSKU: (shop: number, product: number, body: SKUInput, key: string) =>
+    dataRequest<ProductSKU>(shopPath(shop, `products/${product}/skus`), { method: 'POST', body, idempotencyKey: key }),
   customers: (shop: number, query: Query, signal?: AbortSignal) =>
     list<Customer>(shopPath(shop, 'customers'), query, signal),
   customer: (shop: number, id: number, signal?: AbortSignal) =>

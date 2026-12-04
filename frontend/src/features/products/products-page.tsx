@@ -3,7 +3,7 @@ import { useCallback, useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Plus, RefreshCw } from 'lucide-react'
 import { api } from '@/api/business'
-import type { Adjustment, Product, ProductInput, Query } from '@/api/types'
+import type { Adjustment, Product, ProductInput, SKUInput, Query } from '@/api/types'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
@@ -23,6 +23,9 @@ import { useApiMutation, useApiResource, useIdempotencyKey } from '@/hooks/use-a
 import { useConnectionStore } from '@/stores/connection-store'
 import { dateTime, money, positiveId, toCents } from '@/lib/format'
 import { InventorySignals } from '@/features/inventory/inventory-signals'
+import { SKUFields } from './sku-fields'
+import { SKUDetail } from './sku-detail'
+import { ProductMetricsWorkspace } from './product-metrics'
 import { prepareInventoryInvestigation } from '@/features/chat/inventory-investigation'
 
 export function ProductsPage() {
@@ -84,7 +87,7 @@ export function ProductsPage() {
       <div className="business-tabs">
         <button
           type="button"
-          aria-pressed={params.get('view') !== 'inventory' && params.get('view') !== 'signals'}
+          aria-pressed={params.get('view') !== 'inventory' && params.get('view') !== 'signals' && params.get('view') !== 'metrics'}
           onClick={() => update({ view: undefined })}
         >
           商品列表
@@ -97,9 +100,12 @@ export function ProductsPage() {
           库存记录
         </button>
         <button type="button" aria-pressed={params.get('view') === 'signals'} onClick={() => update({ view: 'signals' })}>库存信号</button>
+        <button type="button" aria-pressed={params.get('view') === 'metrics'} onClick={() => update({ view: 'metrics' })}>经营指标</button>
       </div>
       {params.get('view') === 'inventory' ? (
         <InventoryHistory />
+      ) : params.get('view') === 'metrics' ? (
+        <ProductMetricsWorkspace />
       ) : params.get('view') === 'signals' ? (
         <InventorySignals onInvestigate={prepareInventoryInvestigation} />
       ) : (
@@ -207,6 +213,7 @@ export function ProductsPage() {
                           </span>
                         ),
                       },
+                      { key: 'mode', label: '库存方式', render: (p) => p.has_variants ? '颜色 / 尺码' : '未分规格' },
                       { key: 'created', label: '创建时间', render: (p) => dateTime(p.created_at) },
                       {
                         key: 'actions',
@@ -238,7 +245,8 @@ export function ProductsPage() {
       {editing && (
         <Modal
           open
-          title={editing === 'new' ? '新增商品' : '编辑商品'}
+          wide
+          title={editing === 'new' ? '新增服装款式' : '编辑商品'}
           onClose={() => setEditing(null)}
         >
           <ProductForm
@@ -248,7 +256,7 @@ export function ProductsPage() {
         </Modal>
       )}
       {detail !== null && (
-        <Modal open title="商品详情" onClose={() => setDetail(null)}>
+        <Modal open wide title="商品详情" onClose={() => setDetail(null)}>
           <ProductDetail id={detail} />
         </Modal>
       )}
@@ -262,67 +270,37 @@ export function ProductsPage() {
 }
 
 function ProductForm({ product, onDone }: { product?: Product; onDone: () => void }) {
-  const shop = useConnectionStore((s) => s.shopId)
-  const mutation = useApiMutation()
-  const [validation, setValidation] = useState<unknown>()
-  const submit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
-    setValidation(undefined)
+  const shop=useConnectionStore(s=>s.shopId)
+  const mutation=useApiMutation()
+  const [validation,setValidation]=useState<unknown>()
+  const [variants,setVariants]=useState(!product)
+  const [rows,setRows]=useState<SKUInput[]>([{color:'',size:'',stock:0}])
+  const submit=async(event:FormEvent<HTMLFormElement>)=>{
+    event.preventDefault();setValidation(undefined)
     try {
-      const values = formStrings(event)
-      const body: ProductInput = {
-        title: values.title.trim(),
-        description: values.description.trim(),
-        price: toCents(values.price),
-        stock: product ? product.stock : Number(values.stock),
+      const values=formStrings(event)
+      const body:ProductInput={title:values.title.trim(),description:values.description.trim(),price:toCents(values.price)}
+      if(!body.title)throw new Error('请填写款式名称。')
+      if(!product) {
+        if(variants){body.has_variants=true;body.skus=rows}
+        else {body.stock=Number(values.stock);if(!Number.isSafeInteger(body.stock)||body.stock<0)throw new Error('初始库存必须为非负整数。')}
       }
-      if (!body.title) throw new Error('请填写商品名称。')
-      if (!product && (!Number.isSafeInteger(body.stock) || body.stock < 0))
-        throw new Error('初始库存必须是非负整数。')
-      const patch = { title: body.title, description: body.description, price: body.price }
-      const result = await mutation.run(() =>
-        product ? api.updateProduct(shop, product.id, patch) : api.createProduct(shop, body),
-      )
-      if (result.ok) onDone()
-    } catch (error) {
-      setValidation(error)
-    }
+      const result=await mutation.run(()=>product?api.updateProduct(shop,product.id,{title:body.title,description:body.description,price:body.price}):api.createProduct(shop,body))
+      if(result.ok)onDone()
+    }catch(error){setValidation(error)}
   }
-  return (
-    <form className="business-form" onSubmit={submit}>
-      <label>
-        商品名称
-        <Input name="title" required maxLength={200} defaultValue={product?.title ?? ''} />
-      </label>
-      <label>
-        商品描述
-        <Textarea name="description" defaultValue={product?.description ?? ''} />
-      </label>
-      <div className="form-grid">
-        <label>
-          售价（元）
-          <Input
-            name="price"
-            required
-            inputMode="decimal"
-            placeholder="例如 29.90"
-            defaultValue={product ? (product.price / 100).toFixed(2) : ''}
-          />
-        </label>
-        {!product && (
-          <label>
-            初始库存
-            <Input name="stock" type="number" required min="0" step="1" defaultValue="0" />
-          </label>
-        )}
-      </div>
-      {product && <p className="form-hint">库存请通过「调整库存」登记补货、盘点或损耗。</p>}
-      <ErrorNotice error={validation || mutation.error} />
-      <div className="form-actions">
-        <SubmitButton pending={mutation.pending} />
-      </div>
-    </form>
-  )
+  return <form className="business-form" onSubmit={submit}>
+    <label>商品名称<Input name="title" aria-label="商品名称" required maxLength={200} defaultValue={product?.title??''}/></label>
+    <label>商品描述<Textarea name="description" aria-label="商品描述" defaultValue={product?.description??''}/></label>
+    <label>售价（元）<Input name="price" aria-label="售价（元）" required inputMode="decimal" defaultValue={product?(product.price/100).toFixed(2):''}/></label>
+    {!product&&<>
+      <label>库存方式<select aria-label="库存方式" value={variants?'sku':'simple'} onChange={e=>setVariants(e.target.value==='sku')}><option value="sku">服装颜色 / 尺码规格库存</option><option value="simple">未分规格的商品库存</option></select></label>
+      {variants?<SKUFields rows={rows} onChange={setRows}/>:<label>初始库存<Input name="stock" type="number" required min="0" step="1" defaultValue="0"/></label>}
+    </>}
+    <p className="form-hint">{product?'库存通过调整库存登记；多规格款式可在商品详情补充新规格。':'多规格款式的总库存自动汇总，各颜色尺码共用款式售价。'}</p>
+    <ErrorNotice error={validation||mutation.error}/>
+    <div className="form-actions"><SubmitButton pending={mutation.pending}/></div>
+  </form>
 }
 function ProductDetail({ id }: { id: number }) {
   const shop = useConnectionStore((s) => s.shopId)
@@ -331,7 +309,7 @@ function ProductDetail({ id }: { id: number }) {
   )
   return (
     <ResourceView resource={product}>
-      {(p) => (
+      {(p) => (<>
         <dl className="detail-grid">
           <dt>商品编号</dt>
           <dd>#{p.id}</dd>
@@ -346,63 +324,36 @@ function ProductDetail({ id }: { id: number }) {
           <dt>创建时间</dt>
           <dd>{dateTime(p.created_at)}</dd>
         </dl>
-      )}
+        <SKUDetail product={p}/>
+      </>)}
     </ResourceView>
   )
 }
 function AdjustmentForm({ product, onDone }: { product: Product; onDone: () => void }) {
-  const shop = useConnectionStore((s) => s.shopId)
-  const mutation = useApiMutation()
-  const key = useIdempotencyKey()
-  const [validation, setValidation] = useState<unknown>()
-  const submit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
-    setValidation(undefined)
+  const shop=useConnectionStore(s=>s.shopId)
+  const mutation=useApiMutation()
+  const key=useIdempotencyKey()
+  const [validation,setValidation]=useState<unknown>()
+  const detail=useApiResource(useCallback((signal:AbortSignal)=>api.product(shop,product.id,signal),[shop,product.id]))
+  const submit=async(event:FormEvent<HTMLFormElement>)=>{
+    event.preventDefault();setValidation(undefined)
     try {
-      const values = formStrings(event)
-      const body = {
-        product_id: product.id,
-        quantity_delta: Number(values.quantity_delta),
-        reason: values.reason.trim(),
-        note: values.note.trim(),
-      }
-      if (!Number.isSafeInteger(body.quantity_delta) || body.quantity_delta === 0)
-        throw new Error('调整量必须为非零整数。')
-      if (!body.reason) throw new Error('请填写调整原因。')
-      const result = await mutation.run(() => api.adjust(shop, body, key.get(body)))
-      if (result.ok) {
-        key.reset()
-        onDone()
-      }
-    } catch (error) {
-      setValidation(error)
-    }
+      const values=formStrings(event)
+      const body={product_id:product.id,sku_id:product.has_variants?positiveId(values.sku_id):undefined,quantity_delta:Number(values.quantity_delta),reason:values.reason.trim(),note:values.note.trim()}
+      if(!Number.isSafeInteger(body.quantity_delta)||body.quantity_delta===0)throw new Error('调整量必须为非零整数。')
+      const result=await mutation.run(()=>api.adjust(shop,body,key.get(body)))
+      if(result.ok){key.reset();onDone()}
+    }catch(error){setValidation(error)}
   }
-  return (
-    <form className="business-form" onSubmit={submit}>
-      <p className="form-hint">当前库存：{product.stock ?? '—'}。正数表示增加，负数表示减少。</p>
-      <label>
-        调整数量
-        <Input name="quantity_delta" type="number" step="1" required />
-      </label>
-      <label>
-        调整原因
-        <select name="reason" required>
-          <option value="restock">补货</option>
-          <option value="stocktake">盘点</option>
-          <option value="damage">损耗</option>
-        </select>
-      </label>
-      <label>
-        备注
-        <Textarea name="note" />
-      </label>
-      <ErrorNotice error={validation || mutation.error} />
-      <div className="form-actions">
-        <SubmitButton pending={mutation.pending}>确认调整</SubmitButton>
-      </div>
-    </form>
-  )
+  return <ResourceView resource={detail}>{p=><form className="business-form" onSubmit={submit}>
+    <p className="form-hint">整款库存：{p.stock}。正数增加，负数减少；规格款式必须选择实际调整的颜色尺码。</p>
+    {p.has_variants&&<label>选择颜色尺码<select name="sku_id" aria-label="选择颜色尺码" required defaultValue=""><option value="">请选择规格</option>{p.skus?.map(s=><option key={s.id} value={s.id}>{s.color} / {s.size} · 库存 {s.stock} · SKU #{s.id}</option>)}</select></label>}
+    <label>调整数量<Input aria-label="调整数量" name="quantity_delta" type="number" step="1" required/></label>
+    <label>调整原因<select name="reason" aria-label="调整原因" required><option value="restock">补货</option><option value="stocktake">盘点</option><option value="damage">损耗</option></select></label>
+    <label>备注<Textarea name="note" aria-label="备注"/></label>
+    <ErrorNotice error={validation||mutation.error}/>
+    <div className="form-actions"><SubmitButton pending={mutation.pending}>确认调整</SubmitButton></div>
+  </form>}</ResourceView>
 }
 function InventoryHistory() {
   const shop = useConnectionStore((s) => s.shopId)
@@ -479,14 +430,14 @@ function InventoryHistory() {
                       </button>
                     ),
                   },
-                  { key: 'product', label: '商品编号', render: (a) => `#${a.product_id}` },
+                  { key: 'product', label: '商品 / 规格编号', render: (a) => `#${a.product_id}${a.sku_id ? ' / SKU #'+a.sku_id : ''}` },
                   {
                     key: 'delta',
                     label: '调整量',
                     render: (a) =>
                       a.quantity_delta > 0 ? `+${a.quantity_delta}` : a.quantity_delta,
                   },
-                  { key: 'reason', label: '原因', render: (a) => a.reason },
+                  { key: 'reason', label: '原因', render: (a) => a.reason === 'purchase_delivery' ? '采购到货' : a.reason },
                   { key: 'note', label: '备注', render: (a) => a.note || '—' },
                   { key: 'date', label: '时间', render: (a) => dateTime(a.created_at) },
                 ]}
@@ -517,10 +468,16 @@ function AdjustmentDetail({ id }: { id: number }) {
           <dd>#{a.id}</dd>
           <dt>商品编号</dt>
           <dd>#{a.product_id}</dd>
+          <dt>规格编号</dt>
+          <dd>{a.sku_id ? `#${a.sku_id}` : '未分规格'}</dd>
+          <dt>调整后规格库存</dt>
+          <dd>{a.sku_stock_after ?? '—'}</dd>
+          <dt>调整后整款库存</dt>
+          <dd>{a.stock_after ?? '—'}</dd>
           <dt>调整量</dt>
           <dd>{a.quantity_delta}</dd>
           <dt>原因</dt>
-          <dd>{a.reason}</dd>
+          <dd>{a.reason === 'purchase_delivery' ? '采购到货' : a.reason}</dd>
           <dt>备注</dt>
           <dd>{a.note || '—'}</dd>
           <dt>创建时间</dt>

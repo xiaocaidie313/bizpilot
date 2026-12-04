@@ -8,6 +8,9 @@ import { OrdersPage } from '@/features/orders/orders-page'
 import { ReviewsPage } from '@/features/reviews/reviews-page'
 import { DataPage } from '@/features/data/data-page'
 import { SettingsPage } from '@/features/settings/settings-page'
+import { PurchasesPage } from '@/features/purchases/purchases-page'
+import { TasksPage } from '@/features/tasks/tasks-page'
+import { RadarPage } from '@/features/radar/radar-page'
 import { NotFoundPage } from '@/features/workspace/not-found-page'
 
 export function AppRoutes() {
@@ -22,6 +25,12 @@ export function AppRoutes() {
             element={
               module.id === 'overview' || module.id === 'sales' ? (
                 <Dashboard key={module.id} salesOnly={module.id === 'sales'} />
+              ) : module.id === 'radar' ? (
+                <RadarPage />
+              ) : module.id === 'tasks' ? (
+                <TasksPage />
+              ) : module.id === 'purchases' ? (
+                <PurchasesPage />
               ) : module.id === 'products' ? (
                 <ProductsPage />
               ) : module.id === 'customers' ? (

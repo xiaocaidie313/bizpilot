@@ -2,12 +2,16 @@ import { Check, CircleAlert, LoaderCircle, Search } from 'lucide-react'
 import { dateTime, money, number } from '@/lib/format'
 import type { ToolExecution } from './types'
 import { profileMoneyLabels, profileRiskLabels, profileTextLabels } from '@/lib/store-profile'
+import { PurchaseEvidence } from './purchase-evidence'
+import { MetricEvidence } from './metric-evidence'
+import { TaskEvidence } from './task-evidence'
+import { RadarEvidence } from './radar-evidence'
 
 function object(value: unknown): Record<string, unknown> {
   return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {}
 }
 const numeric = (value: unknown) => typeof value === 'number' && Number.isFinite(value) ? value : undefined
-const labels: Record<string, string> = { stock_lte: '库存上限', keyword: '关键词', page: '页码', page_size: '每页数量', product_id: '商品编号', start_at: '开始时间', end_at: '截止时间（不含）', limit: '排名数量' }
+const labels: Record<string, string> = { stock_lte: '库存上限', keyword: '关键词', page: '页码', page_size: '每页数量', product_id: '商品编号', sku_id: 'SKU 编号', purchase_id: '采购单编号', status: '状态', task_id: '任务编号', opportunity_id: '机会编号', window_days: '窗口天数', start_at: '开始时间', end_at: '截止时间（不含）', limit: '排名数量' }
 const statuses = { running: '查询中', success: '已完成', error: '查询失败', stopped: '已停止' }
 
 export function ToolEvidence({ tools }: { tools: ToolExecution[] }) {
@@ -30,6 +34,12 @@ export function ToolEvidence({ tools }: { tools: ToolExecution[] }) {
 }
 
 function ToolResult({ execution }: { execution: ToolExecution }) {
+  if (execution.name === 'query_business_tasks' || execution.name === 'get_business_task') return <TaskEvidence execution={execution} />
+  if (execution.name === 'query_opportunities' || execution.name === 'get_opportunity') return <RadarEvidence execution={execution} />
+  if (execution.name === 'get_product_metrics') return <MetricEvidence execution={execution} />
+  if (execution.name === 'query_purchase_orders' || execution.name === 'get_purchase_order') {
+    return <PurchaseEvidence execution={execution} />
+  }
   const result = object(execution.result)
   const data = object(result.data)
   const meta = object(result.meta)
@@ -60,6 +70,12 @@ function ToolResult({ execution }: { execution: ToolExecution }) {
       </tr>)}</tbody>
     </table></div> : <p><Search size={12} /> 当前查询条件下没有商品记录。</p>}
     {pagination.total !== undefined && <p>第 {String(pagination.page)} 页 · 共 {String(pagination.total)} 条，当前展示 {rows.length} 条。</p>}
+    {execution.name === 'get_product' && (data.has_variants ? <>
+      <div className="chat-evidence-table"><table><thead><tr><th>颜色</th><th>尺码</th><th>库存</th></tr></thead><tbody>
+        {Array.isArray(data.skus) && data.skus.map(object).map(sku => <tr key={String(sku.id)}><td>{String(sku.color)}</td><td>{String(sku.size)}</td><td>{number(numeric(sku.stock))}{sku.stock === 0 ? ' · 缺货' : ''}</td></tr>)}
+      </tbody></table></div>
+      <p>{object(data.sku_stock_summary).state === 'partial_out_of_stock' ? '部分已建档规格缺货。' : object(data.sku_stock_summary).state === 'all_out_of_stock' ? '所有已建档规格均缺货。' : '以上为已建档规格。'}未建档颜色或尺码保持未知。</p>
+    </> : <p>此商品未跟踪颜色尺码，无法判断规格缺货。</p>)}
     {typeof meta.start_at === 'string' && typeof meta.end_at === 'string' && <p>销量范围：{dateTime(meta.start_at)} 至 {dateTime(meta.end_at)}（不含截止时刻）。</p>}
     {typeof meta.generated_at === 'string' && <p>查询时间：{dateTime(meta.generated_at)}</p>}
     {ranking && <p>仅展示销量排名，未上榜不代表没有销售。</p>}

@@ -7,6 +7,9 @@ import {
   Settings2,
   ShoppingBag,
   UsersRound,
+  Truck,
+  ClipboardList,
+  Radar,
 } from 'lucide-react'
 
 export const businessNavigation = [
@@ -37,6 +40,27 @@ export const businessNavigation = [
     label: '商品与库存',
     icon: Package,
     description: '了解商品表现，掌握库存变化。',
+  },
+  {
+    id: 'purchases',
+    path: '/purchases',
+    label: '采购入库',
+    icon: Truck,
+    description: '按颜色尺码记录采购、到货与采购成本。',
+  },
+  {
+    id: 'tasks',
+    path: '/tasks',
+    label: '经营任务',
+    icon: ClipboardList,
+    description: '管理目标、审批、模拟方案和持续观测。',
+  },
+  {
+    id: 'radar',
+    path: '/radar',
+    label: '机会雷达',
+    icon: Radar,
+    description: '对照店铺经营与来源证据，发现并验证机会。',
   },
   {
     id: 'reviews',

@@ -19,6 +19,7 @@ import {
 import { useApiMutation, useApiResource, useIdempotencyKey } from '@/hooks/use-api-resource'
 import { useConnectionStore } from '@/stores/connection-store'
 import { dateTime, number, positiveId, rangeQuery } from '@/lib/format'
+import { ClothingDemoCreator } from './clothing-demo'
 
 export function DataPage() {
   const { params, update } = useListParams()
@@ -26,6 +27,7 @@ export function DataPage() {
   return (
     <div className="page-content business-page">
       <PageHeader title="数据中心" description="提交数据导入与导出任务，查看处理进度与失败原因。" />
+      <ClothingDemoCreator />
       <div className="business-tabs">
         <button type="button" aria-pressed={!exports} onClick={() => update({ tab: 'imports' })}>
           数据导入

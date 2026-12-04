@@ -4,7 +4,7 @@ import type { FormEvent } from 'react'
 import { Plus, RefreshCw, Trash2 } from 'lucide-react'
 import { api } from '@/api/business'
 import { orderStatuses } from '@/api/types'
-import type { Order, OrderStatus, Product, Query } from '@/api/types'
+import type { Order, OrderStatus, Product, ProductSKU, Query } from '@/api/types'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
@@ -251,7 +251,9 @@ function OrderForm({ onDone }: { onDone: (id?: number) => void }) {
   const [productKeyword, setProductKeyword] = useState('')
   const [customerId, setCustomerId] = useState('')
   const [productId, setProductId] = useState('')
-  const [items, setItems] = useState<{ product: Product; quantity: number }[]>([])
+  const [items, setItems] = useState<{ product: Product; sku?: ProductSKU; quantity: number }[]>([])
+  const [skuId,setSkuId]=useState('')
+  const selected=useApiResource(useCallback((signal:AbortSignal)=>productId?api.product(shop,Number(productId),signal):Promise.resolve(null),[shop,productId]))
   const [validation, setValidation] = useState<unknown>()
   const customers = useApiResource(
     useCallback(
@@ -270,16 +272,15 @@ function OrderForm({ onDone }: { onDone: (id?: number) => void }) {
   const mutation = useApiMutation()
   const key = useIdempotencyKey()
   const add = () => {
-    const product = products.data?.data.find((p) => p.id === Number(productId))
-    if (!product) return
-    setItems((previous) =>
-      previous.some((line) => line.product.id === product.id)
-        ? previous.map((line) =>
-            line.product.id === product.id ? { ...line, quantity: line.quantity + 1 } : line,
-          )
-        : [...previous, { product, quantity: 1 }],
-    )
-    setProductId('')
+    const product=selected.data
+    if(!product)return
+    const sku=product.has_variants?product.skus?.find(s=>s.id===Number(skuId)):undefined
+    if(product.has_variants&&!sku){setValidation(new Error('请选择颜色尺码。'));return}
+    setItems(previous=>{
+      const exists=previous.some(line=>line.product.id===product.id&&line.sku?.id===sku?.id)
+      return exists?previous.map(line=>line.product.id===product.id&&line.sku?.id===sku?.id?{...line,quantity:line.quantity+1}:line):[...previous,{product,sku,quantity:1}]
+    })
+    setProductId('');setSkuId('')
   }
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -287,7 +288,7 @@ function OrderForm({ onDone }: { onDone: (id?: number) => void }) {
     try {
       const body = {
         customer_id: positiveId(customerId),
-        items: items.map((line) => ({ product_id: line.product.id, quantity: line.quantity })),
+        items: items.map((line) => ({ product_id: line.product.id, sku_id: line.sku?.id, quantity: line.quantity })),
       }
       if (!body.items.length) throw new Error('请至少添加一件商品。')
       if (items.some((line) => !Number.isSafeInteger(line.quantity) || line.quantity <= 0))
@@ -336,13 +337,13 @@ function OrderForm({ onDone }: { onDone: (id?: number) => void }) {
             value={productKeyword}
             onChange={(e) => {
               setProductKeyword(e.target.value)
-              setProductId('')
+              setProductId(''); setSkuId('')
             }}
           />
         </label>
         <label>
           选择商品
-          <select value={productId} onChange={(e) => setProductId(e.target.value)}>
+          <select value={productId} aria-label="选择商品" onChange={(e) => {setProductId(e.target.value);setSkuId('')}}>
             <option value="">请选择商品</option>
             {products.data?.data.map((p) => (
               <option key={p.id} value={p.id}>
@@ -353,22 +354,24 @@ function OrderForm({ onDone }: { onDone: (id?: number) => void }) {
         </label>
       </div>
       <ErrorNotice error={products.error} retry={products.reload} />
+      {selected.data?.has_variants&&<label>选择颜色尺码<select aria-label="选择颜色尺码" value={skuId} onChange={e=>setSkuId(e.target.value)}><option value="">请选择规格</option>{selected.data.skus?.map(s=><option key={s.id} value={s.id} disabled={s.stock===0}>{s.color} / {s.size} · 库存 {s.stock}{s.stock===0?'（缺货）':''}</option>)}</select></label>}
+      <ErrorNotice error={selected.error} retry={selected.reload}/>
       <p className="form-hint">选择器显示当前搜索的前 20 条结果，可继续输入关键词缩小范围。</p>
-      <Button variant="outline" disabled={!productId || products.loading} onClick={add}>
+      <Button variant="outline" disabled={!productId || selected.loading || !selected.data || (selected.data.has_variants && !skuId)} onClick={add}>
         <Plus />
         添加商品
       </Button>
       <div className="order-lines">
         {items.map((line) => (
-          <div key={line.product.id}>
+          <div key={`${line.product.id}:${line.sku?.id??0}`}>
             <span>
-              <strong>{line.product.title}</strong>
+              <strong>{line.product.title}{line.sku?` · ${line.sku.color} / ${line.sku.size}`: ''}</strong>
               <small>
-                {money(line.product.price)} / 件 · 当前库存 {line.product.stock}
+                {money(line.product.price)} / 件 · 当前库存 {line.sku?.stock??line.product.stock}
               </small>
             </span>
             <Input
-              aria-label={`${line.product.title}数量`}
+              aria-label={`${line.product.title}${line.sku?line.sku.color+line.sku.size:''}数量`}
               type="number"
               required
               min="1"
@@ -377,7 +380,7 @@ function OrderForm({ onDone }: { onDone: (id?: number) => void }) {
               onChange={(e) =>
                 setItems((previous) =>
                   previous.map((item) =>
-                    item.product.id === line.product.id
+                    item.product.id === line.product.id && item.sku?.id === line.sku?.id
                       ? { ...item, quantity: Number(e.target.value) }
                       : item,
                   ),
@@ -387,10 +390,10 @@ function OrderForm({ onDone }: { onDone: (id?: number) => void }) {
             <Button
               variant="ghost"
               size="icon"
-              aria-label={`移除${line.product.title}`}
+              aria-label={`移除${line.product.title}${line.sku ? line.sku.color + line.sku.size : ''}`}
               onClick={() =>
                 setItems((previous) =>
-                  previous.filter((item) => item.product.id !== line.product.id),
+                  previous.filter((item) => item.product.id !== line.product.id || item.sku?.id !== line.sku?.id),
                 )
               }
             >
@@ -454,6 +457,7 @@ function OrderDetail({ id }: { id: number }) {
                 rowKey={(item, index) => item.id || `${item.product_id}-${index}`}
                 columns={[
                   { key: 'title', label: '下单商品名称', render: (item) => item.product_title },
+                  { key: 'spec', label: '成交规格', render: (item) => item.sku_id ? `${item.color} / ${item.size} · SKU #${item.sku_id}` : '未分规格' },
                   { key: 'unit', label: '成交单价', render: (item) => money(item.unit_price) },
                   { key: 'quantity', label: '数量', render: (item) => item.quantity },
                   {

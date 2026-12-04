@@ -12,6 +12,7 @@ export interface ApiResponse<T> {
 export interface Page<T> {
   data: T[]
   pagination: Pagination
+  meta?: AnalyticsMeta
 }
 export type Query = Record<string, string | number | boolean | undefined | null>
 export type InventorySignalKind = 'out_of_stock' | 'low_stock'
@@ -27,6 +28,7 @@ export interface InventorySignal {
   rule_version: string
 }
 export interface Shop {
+	 is_demo?: boolean
   id: Id
   name: string
   type: string
@@ -53,6 +55,9 @@ export interface StoreProfile extends StoreProfileInput {
   missing_fields: string[]
 }
 export interface Product {
+	 has_variants?: boolean
+	 skus?: ProductSKU[]
+	 sku_stock_summary?: { registered_count: number; out_of_stock_count: number; in_stock_count: number; state: string } | null
   id: Id
   shop_id: Id
   title: string
@@ -62,10 +67,107 @@ export interface Product {
   created_at?: string
 }
 export interface ProductInput {
+	 has_variants?: boolean
+	 skus?: SKUInput[]
   title: string
   description: string
   price: number
-  stock: number
+  stock?: number
+}
+export interface SKUInput { color: string; size: string; stock: number }
+export interface ProductSKU extends SKUInput { id: Id; product_id: Id; shop_id: Id }
+export interface ProductMetrics {
+  product_id: Id; title: string; stock: number; price: number; sku_tracking: boolean
+  registered_skus: number; zero_stock_skus: number
+  current_units: number; previous_units: number; current_revenue: number; previous_revenue: number
+  units_growth: number | null; growth_reason: string; daily_units: number; stock_cover_days: number | null
+  inventory_cost: number | null; sales_gross_profit: number | null; signals: string[]
+}
+export interface MetricDefinition { key: string; label: string; unit: string; formula: string; missing_policy: string }
+export interface RadarTopicInput { name: string; keywords: string[]; source_name: string; source_url?: string; metric_name: string; unit: string }
+export interface RadarTopic extends RadarTopicInput { id: number; shop_id: number; created_at: string }
+export interface RadarObservation { id: number; observed_at: string; value: number; source_url: string; source_mode: string; note: string }
+export interface TrendAnalysis { current_samples: number; previous_samples: number; current_mean: number | null; previous_mean: number | null; growth: number | null; z_score: number | null; status: string; reason: string; eligible: boolean; start_at: string; end_at: string; previous_start_at: string }
+export interface RadarTopicDetail extends RadarTopic { observations: RadarObservation[]; analysis: TrendAnalysis }
+export interface Opportunity { id: number; shop_id: number; kind: string; source_id: number; product_id: number | null; title: string; status: string; version: number; rule_version: string; match_reasons: string[]; signal_active: boolean; signal_summary: string; last_scanned_at: string }
+export interface OpportunityEvidence { id: number; kind: string; text: string; source_name: string; source_url: string; source_mode: string; observed_at: string }
+export interface OpportunityDetail extends Opportunity { evidence: OpportunityEvidence[]; evidence_total: number; tasks: BusinessTask[]; store_profile: StoreProfile }
+export interface BusinessTaskInput {
+  title: string; objective: string; product_id: Id; sku_id?: Id; target_units: number; budget_max: number
+  observation_days: number; check_every_minutes: number; quantity: number; unit_cost: number; sale_price: number; assumed_sell_bps: number
+}
+export interface BusinessTask {
+  id: Id; shop_id: Id; product_id: Id; sku_id?: Id | null; title: string; objective: string
+  source_kind: string; source_id: number; target_units: number; budget_max: number; observation_days: number; check_every_minutes: number
+  status: string; plan_version: number; version: number; active_action_id: Id; next_run_at: string | null; deadline: string | null
+  retry_count: number; last_error: string; created_at: string
+}
+export interface BusinessAction {
+  id: Id; task_id: Id; plan_version: number; product_id: Id; sku_id?: Id | null; quantity: number; unit_cost: number
+  sale_price: number; assumed_sell_bps: number; params_hash: string; status: string
+}
+export interface BusinessScenario {
+  id: Id; name: string; sold_quantity: number; purchase_cost: number; revenue: number; assumed_sold_gross_profit: number
+  net_cash_recovery: number; remaining_cost: number; break_even_units: number | null
+}
+export interface BusinessObservation {
+  id: Id; plan_version: number; source: string; since: string; observed_at: string; sales_units: number; stock: number; target_reached: boolean; note: string
+}
+export interface BusinessTaskDetail extends BusinessTask {
+  plans: { id: Id; version: number; objective: string; steps: string }[]
+  actions: BusinessAction[]
+  approvals: { id: Id; action_id: Id; params_hash: string; expires_at: string }[]
+  executions: { id: Id; action_id: Id; mode: string; created_at: string; scenarios: BusinessScenario[] }[]
+  observations: BusinessObservation[]; observation_total: number
+  budget_gate: { status: string; planned_cost: number; effective_cap: number | null; profile_version: number; reason: string }
+}
+export interface DemoShopResult extends Shop { scenario: string; seed: number; product_count: number; customer_count: number; order_count: number }
+export type PurchaseStatus = 'draft' | 'ordered' | 'received' | 'canceled'
+export interface PurchaseLineInput {
+  product_id: Id
+  sku_id?: Id
+  quantity: number
+  unit_cost: number
+}
+export interface PurchaseItem extends Omit<PurchaseLineInput, 'sku_id'> {
+  id: Id
+  sku_id: Id | null
+  purchase_order_id: Id
+  product_title: string
+  color: string
+  size: string
+  line_cost: number
+}
+export interface PurchaseReceipt {
+  id: Id
+  shop_id: Id
+  purchase_order_id: Id
+  total_cost: number
+  total_quantity: number
+  received_at: string
+}
+export interface PurchaseOrder {
+  id: Id
+  shop_id: Id
+  supplier: string
+  note: string
+  status: PurchaseStatus
+  total_cost: number
+  total_quantity: number
+  item_count: number
+  expected_at: string | null
+  ordered_at: string | null
+  received_at: string | null
+  created_at: string
+  updated_at: string
+  items?: PurchaseItem[]
+  receipt?: PurchaseReceipt
+}
+export interface PurchaseInput {
+  supplier: string
+  note: string
+  expected_at: string | null
+  items: PurchaseLineInput[]
 }
 export interface Customer {
   id: Id
@@ -97,6 +199,9 @@ export const orderStatuses = {
 } as const
 export type OrderStatus = keyof typeof orderStatuses
 export interface OrderItem {
+	 sku_id?: Id | null
+	 color?: string
+	 size?: string
   id?: Id
   product_id: Id
   product_title: string
@@ -117,9 +222,12 @@ export interface Order {
 }
 export interface OrderInput {
   customer_id: Id
-  items: { product_id: Id; quantity: number }[]
+  items: { product_id: Id; sku_id?: Id; quantity: number }[]
 }
 export interface Adjustment {
+  sku_id?: Id | null
+  sku_stock_after?: number | null
+  stock_after?: number
   id: Id
   product_id: Id
   quantity_delta: number
@@ -127,7 +235,7 @@ export interface Adjustment {
   note?: string
   created_at?: string
 }
-export type AdjustmentInput = Omit<Adjustment, 'id' | 'created_at'>
+export type AdjustmentInput = Omit<Adjustment, 'id' | 'created_at' | 'stock_after' | 'sku_stock_after'>
 export interface PurchaseSummary extends AnalyticsMeta {
   sales_amount?: number
   order_count?: number
