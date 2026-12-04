@@ -55,6 +55,13 @@ for ($attempt = 0; $attempt -lt 30; $attempt++) {
 }
 if (-not $databaseReady) { throw 'Local database is not ready.' }
 
+# Keep API keys in the Windows user environment, never in frontend variables.
+foreach ($radarKeyName in @('DATAXAPI_API_KEY', 'FEEDA_API_KEY')) {
+    if (-not [Environment]::GetEnvironmentVariable($radarKeyName, 'Process')) {
+        $radarKeyValue = [Environment]::GetEnvironmentVariable($radarKeyName, 'User')
+        if ($radarKeyValue) { [Environment]::SetEnvironmentVariable($radarKeyName, $radarKeyValue, 'Process') }
+    }
+}
 $env:DB_DRIVER = 'postgres'
 $env:DB_HOST = '127.0.0.1'
 $env:DB_PORT = '55439'

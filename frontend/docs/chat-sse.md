@@ -1,4 +1,43 @@
-# 经营助手 POST SSE 前端适配
+# 经营助手 POST SSE 前端适配（当前持久化协议）
+
+2026-12-03 更新：默认接口已迁移为 `shops/{shop_id}/conversations/{conversation_id}/chat`。下文“早期协议与验收”之前为当前协议；后面的完整 messages、页面内存及整段答案描述只适用于历史原型和后端兼容端点。
+
+## 当前请求与历史
+
+先 `POST /api/v1/shops/{shop_id}/conversations` 新建，再调用会话聊天接口：
+
+```json
+{"message":"这个商品哪些规格缺货？","client_request_id":"unique-request-id","context":{"shop_id":1,"module":"products","path":"/products","selected_product_id":2}}
+```
+
+前端只发本轮问题，后端从 PostgreSQL 加载历史并保持工具配对；`client_request_id` 可回退到 Idempotency-Key 请求头。重试用新的请求标识和 `retry_of_run_id`，不再附 message，仅允许最近一个失败/取消的问题。相同请求终态可回放且不再次调用模型；正在运行或同会话并发返回409。
+
+`GET /conversations` 为分页列表，`GET /conversations/{id}/messages?limit=100&before_seq=...` 返回结构化消息、分页游标和相关 run/tool 审计。前端重建答案、工具依据及失败/取消状态，不把渲染文本当模型完整历史。浏览器只保存选中会话编号及配置；刷新可从服务端恢复内容。新建对话保留旧会话，删除按钮才删除服务端会话记录。
+
+## 当前 SSE 与取消
+
+```text
+data: {"type":"run_started","run_id":12,"conversation_id":3,"status":"running","replayed":false}
+
+data: {"type":"tool_start","call_id":"call-1","tool":"get_product","label":"商品详情与规格库存","arguments":{"product_id":2}}
+
+data: {"type":"tool_result","call_id":"call-1","tool":"get_product","result":{"data":{}}}
+
+data: {"type":"delta","text":"查询到当前库存"}
+
+data: {"type":"run_finished","run_id":12,"status":"completed"}
+
+data: [DONE]
+
+```
+
+文本来自模型 Stream，工具和文本均实时返回。status、tool_error 及 error 等帧由适配器处理，模型推理字段不展示。兼容解析器仍接受原有 event/delta/replace 等格式。连接超时默认20秒，无数据超时60秒；没有自动重连或 Last-Event-ID 续传。
+
+`POST /runs/{run_id}/cancel {}` 取消，服务端同时保存已收到的部分文本及中断状态。刷新时进行中的 run 通过轮询识别终态；进程失联运行由租约维护恢复为失败，用户可以重新生成，不自动产生新的收费请求。取消不会撤销已保存的候选或草稿，但它们始终未确认、未执行。
+
+支持页面对象、概览日期及筛选快照；对象归属由后端校验。历史摘要和长期记忆的具体边界、22项工具及本次隔离浏览器验收见 [Agent四阶段补齐](../../docs/steps/09-agent-foundation.md)。本次使用本地模拟流式模型，未请求真实付费模型。
+
+## 早期协议与验收（历史记录，以下不是当前默认行为）
 
 同仓库后端提供默认的 `POST /api/v1/shops/{shop_id}/chat/stream`，使用 Eino ADK 按需查询库存与商品，工具过程实时返回，最终答案整段返回；字段与生命周期见本文末尾“Eino 库存 Agent 第一小步”。真实 Eino 模型在明确授权后仅尝试1次，返回402额度不足，已停止；本地协议验收与真实模型结果分别记录。
 
@@ -89,7 +128,8 @@ HTTP 非 2xx 支持读取 `{"error":{"message":"原因","code":"CODE","request_i
 - 「停止生成」取消网络读取并保留已收到的文本；失败或停止后的最后一条助手消息提供「重新生成」。新建对话会停止请求并清空当前会话及草稿。
 - 收起侧栏、切换业务路由保持会话及流式请求；换店铺、业务接口根地址或聊天地址会停止原请求，切换到对应的独立会话。切回原配置能查看该会话已有内容。
 - 会话和草稿只在本次页面内存中保存；刷新后清空。聊天地址与超时设置单独保存在浏览器。
-- 回复追加时自动跟随底部；手动上滚查看历史时停止自动跟随，滚回底部恢复。模型输出按纯文本安全展示并保留换行。
+- 回复追加时自动跟随底部；手动上滚查看历史时停止自动跟随，滚回底部恢复。助手回复按 Markdown 渲染，支持标题、强调、列表、引用、链接、代码块、GFM 表格及任务列表；SSE 更新时同步渲染。用户输入仍按纯文本显示。
+- Markdown 使用 `react-markdown` 与 `remark-gfm`，跳过原始 HTML，并保留默认 URL 过滤；链接在新标签页打开。代码块及宽表格在各自容器内横向滚动，不撑宽对话区。
 - 侧栏展开、收起、拖动分界线和窄屏布局沿用原有实现。
 
 ## 实现位置
@@ -112,6 +152,12 @@ HTTP 非 2xx 支持读取 `{"error":{"message":"原因","code":"CODE","request_i
 - 768、390、320px 视口下检查聊天头部和输入区无横向溢出。
 
 上述 SSE 验证使用模拟流，业务接口在验证浏览器中被拦截，未验证真实模型服务，也未重新执行业务写入联调。
+
+## Markdown 渲染验证（2026-12-02）
+
+使用独立 HTTP SSE 响应源，在首段到达、尚未完成时确认标题、列表、引用、GFM 表格和未闭合代码块已经渲染；停止生成后保留已收到的代码。完整回复检查强调、行内代码、任务列表、删除线、链接、图片及原始 HTML / 危险链接过滤。图片加载时保持底部跟随，手动上滚时保持阅读位置。
+
+1440、390、320px 宽度下，长代码和宽表格只在各自容器内横向滚动，对话区没有横向溢出。经营概览滚动到底后验证外层页面不再继续滚动，也检查了 400px 高窗口下弹窗的内容滚动。生产构建和 lint 通过。本次验证使用模拟业务数据及 SSE，没有调用真实模型或提交业务写入。
 
 当前后端校验 context.shop_id 与路径一致；context 是页面元数据；现由四个只读工具按需查询本店库存、商品及销量。完整历史由前端提交，conversation_id 仅用于关联。后端当前不提供聊天幂等结果回放，重新生成会再次请求模型。
 
