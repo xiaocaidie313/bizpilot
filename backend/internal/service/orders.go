@@ -174,6 +174,11 @@ func placeOrder(tx *repo.Repository, shop uint, in orderInput) (*types.Order, er
 	return &order, nil
 }
 func (s *Service) CreateOrder(ctx context.Context, shop uint, in types.OrderInput, m types.Mutation) (types.MutationResult, error) {
+	// Completed orders are historical imports or explicit receipt confirmations.
+	// Normal order creation must not bypass payment and delivery.
+	if in.Status == types.Completed {
+		return types.MutationResult{}, bad("新订单不能直接设为已完成，请先发货、登记送到，再确认收货")
+	}
 	return s.mutate(ctx, m, func(tx *repo.Repository) (any, error) { return placeOrder(tx, shop, in) })
 }
 func (s *Service) GetOrder(ctx context.Context, shop, id uint) (types.Response, error) {
@@ -223,7 +228,7 @@ func (s *Service) PatchOrder(ctx context.Context, shop, id uint, in types.OrderP
 			return nil, e
 		}
 		if !canTransition(o.Status, in.Status) {
-			return nil, conflict("INVALID_ORDER_TRANSITION", "订单状态不允许这样流转")
+			return nil, conflict("INVALID_ORDER_TRANSITION", "订单状态不允许这样流转，请先付款、发货、登记送到，再确认收货")
 		}
 		if o.Status == in.Status {
 			return &o, nil

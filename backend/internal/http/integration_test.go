@@ -155,6 +155,9 @@ func TestRESTIntegration(t *testing.T) {
 	if snapshot.Items[0].UnitPrice != 700 || snapshot.Items[0].ProductTitle != "新咖啡" {
 		t.Fatal("historical snapshot changed")
 	}
+	for _, status := range []string{"processing", "shipped", "delivered"} {
+		call(t, router, "PATCH", orderPath, gin.H{"status": status}, "", 200)
+	}
 	completed := dataAs[types.Order](t, call(t, router, "PATCH", orderPath, gin.H{"status": "completed"}, "", 200))
 	same := dataAs[types.Order](t, call(t, router, "PATCH", orderPath, gin.H{"status": "completed"}, "", 200))
 	if completed.CompletedAt == nil || !completed.CompletedAt.Equal(*same.CompletedAt) {
@@ -341,7 +344,7 @@ func TestRESTIntegration(t *testing.T) {
 		when     time.Time
 		quantity int
 	}{{start.Add(-time.Microsecond), 1}, {start, 2}, {end.Add(-time.Microsecond), 1}, {end, 1}} {
-		o := dataAs[types.Order](t, call(t, router, "POST", metricBase+"/orders", gin.H{"customer_id": metricCustomer.ID, "status": "completed", "items": []gin.H{{"product_id": metricProduct.ID, "quantity": item.quantity}}}, "", 201))
+		o := dataAs[types.Order](t, createReceivedOrder(t, router, metricBase, gin.H{"customer_id": metricCustomer.ID, "status": "processing", "items": []gin.H{{"product_id": metricProduct.ID, "quantity": item.quantity}}}, ""))
 		if e = database.Model(&types.Order{}).Where("id = ?", o.ID).Update("completed_at", item.when).Error; e != nil {
 			t.Fatal(e)
 		}

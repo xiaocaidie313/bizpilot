@@ -75,7 +75,7 @@ func TestSKUInventoryLifecycle(t *testing.T) {
 	if restored := get(); restored.Stock != 5 || restored.SKUs[0].Stock != 2 || restored.SKUs[2].Stock != 3 {
 		t.Fatal("cancellation did not restore original SKUs exactly once")
 	}
-	completed := dataAs[types.Order](t, call(t, router, "POST", base+"/orders", map[string]any{"customer_id": customer.ID, "status": "completed", "items": []any{map[string]any{"product_id": p.ID, "sku_id": p.SKUs[2].ID, "quantity": 1}}}, "", 201))
+	completed := dataAs[types.Order](t, createReceivedOrder(t, router, base, map[string]any{"customer_id": customer.ID, "status": "processing", "items": []any{map[string]any{"product_id": p.ID, "sku_id": p.SKUs[2].ID, "quantity": 1}}}, ""))
 	call(t, router, "POST", fmt.Sprintf("%s/orders/%d/refunds", base, completed.ID), map[string]any{"amount": 15900, "reason": "整单退回", "restock": true}, "sku-refund", 201)
 	if restored := get(); restored.Stock != 5 || restored.SKUs[2].Stock != 3 {
 		t.Fatal("refund restored wrong SKU")

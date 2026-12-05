@@ -29,7 +29,12 @@ func receiveCost(t *testing.T, r *gin.Engine, base string, product uint, sku *ui
 }
 func costSale(t *testing.T, r *gin.Engine, base string, customer, product uint, sku *uint, quantity int, status string) types.Order {
 	t.Helper()
-	return dataAs[types.Order](t, call(t, r, "POST", base+"/orders", map[string]any{"customer_id": customer, "status": status, "items": []any{map[string]any{"product_id": product, "sku_id": sku, "quantity": quantity}}}, "", 201))
+	body := map[string]any{"customer_id": customer, "status": status, "items": []any{map[string]any{"product_id": product, "sku_id": sku, "quantity": quantity}}}
+	if status == "completed" {
+		body["status"] = "processing"
+		return dataAs[types.Order](t, createReceivedOrder(t, r, base, body, ""))
+	}
+	return dataAs[types.Order](t, call(t, r, "POST", base+"/orders", body, "", 201))
 }
 func requireCost(t *testing.T, got *int64, expected int64) {
 	t.Helper()
@@ -185,7 +190,7 @@ func TestCostMixedOrderRefundAllocationAndDamage(t *testing.T) {
 	}
 	customer := types.Customer{ShopID: shop.ID, Name: "混合顾客"}
 	db.Create(&customer)
-	o := dataAs[types.Order](t, call(t, r, "POST", base+"/orders", map[string]any{"customer_id": customer.ID, "status": "completed", "items": []any{map[string]any{"product_id": products[0].ID, "quantity": 1}, map[string]any{"product_id": products[1].ID, "quantity": 1}}}, "", 201))
+	o := dataAs[types.Order](t, createReceivedOrder(t, r, base, map[string]any{"customer_id": customer.ID, "status": "processing", "items": []any{map[string]any{"product_id": products[0].ID, "quantity": 1}, map[string]any{"product_id": products[1].ID, "quantity": 1}}}, ""))
 	call(t, r, "POST", fmt.Sprintf("%s/orders/%d/refunds", base, o.ID), map[string]any{"amount": 500, "reason": "未分配明细的退款", "restock": false}, "", 201)
 	whole := dataAs[types.ProfitSummary](t, call(t, r, "GET", base+"/analytics/profit", nil, "", 200))
 	requireCost(t, whole.SalesCost, 800)
@@ -221,7 +226,7 @@ func TestCostLedgerFailureRollsBackWholeOrder(t *testing.T) {
 	var beforeOrders, beforeAllocations int64
 	db.Model(&types.Order{}).Where("shop_id = ?", shop.ID).Count(&beforeOrders)
 	db.Model(&types.StockCostAllocation{}).Where("shop_id = ?", shop.ID).Count(&beforeAllocations)
-	call(t, r, "POST", base+"/orders", map[string]any{"customer_id": customer.ID, "status": "completed", "items": []any{map[string]any{"product_id": products[0].ID, "quantity": 1}, map[string]any{"product_id": products[1].ID, "quantity": 1}}}, "rollback-order", 409)
+	call(t, r, "POST", base+"/orders", map[string]any{"customer_id": customer.ID, "status": "processing", "items": []any{map[string]any{"product_id": products[0].ID, "quantity": 1}, map[string]any{"product_id": products[1].ID, "quantity": 1}}}, "rollback-order", 409)
 	var afterOrders, afterAllocations int64
 	db.Model(&types.Order{}).Where("shop_id = ?", shop.ID).Count(&afterOrders)
 	db.Model(&types.StockCostAllocation{}).Where("shop_id = ?", shop.ID).Count(&afterAllocations)
@@ -297,7 +302,7 @@ func TestCostConcurrentSalesCannotSpendSameBatch(t *testing.T) {
 	if err = db.Create(&customer).Error; err != nil {
 		t.Fatal(err)
 	}
-	body, _ := json.Marshal(map[string]any{"customer_id": customer.ID, "status": "completed", "items": []any{map[string]any{"product_id": p.ID, "quantity": 1}}})
+	body, _ := json.Marshal(map[string]any{"customer_id": customer.ID, "status": "processing", "items": []any{map[string]any{"product_id": p.ID, "quantity": 1}}})
 	start := make(chan struct{})
 	results := make(chan int, 2)
 	var group sync.WaitGroup

@@ -364,11 +364,11 @@ func canTransition(from, to types.OrderStatus) bool {
 	}
 	switch from {
 	case types.Pending, types.WaitingPayment:
-		return to == types.Processing || to == types.WaitingPayment || to == types.Completed || to == types.Canceled || to == types.Failed
+		return to == types.Processing || to == types.WaitingPayment || to == types.Canceled || to == types.Failed
 	case types.Processing:
-		return to == types.Shipped || to == types.Delivered || to == types.Completed || to == types.Canceled || to == types.Failed
+		return to == types.Shipped || to == types.Canceled || to == types.Failed
 	case types.Shipped:
-		return to == types.Delivered || to == types.Completed
+		return to == types.Delivered
 	case types.Delivered:
 		return to == types.Completed
 	}

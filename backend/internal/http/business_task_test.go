@@ -84,7 +84,7 @@ func TestBusinessTaskApprovalSimulationAndObservation(t *testing.T) {
 	}
 	customer := types.Customer{ShopID: shop.ID, Name: "任务观测顾客"}
 	db.Create(&customer)
-	call(t, r, "POST", base+"/orders", map[string]any{"customer_id": customer.ID, "status": "completed", "items": []any{map[string]any{"product_id": p.ID, "sku_id": p.SKUs[0].ID, "quantity": 1}}}, "", 201)
+	createReceivedOrder(t, r, base, map[string]any{"customer_id": customer.ID, "status": "processing", "items": []any{map[string]any{"product_id": p.ID, "sku_id": p.SKUs[0].ID, "quantity": 1}}}, "")
 	obs := call(t, r, "POST", fmt.Sprintf("%s/business-tasks/%d/observations", base, task.ID), map[string]any{}, "observe-task", 201)
 	call(t, r, "GET", obs.Header().Get("Location"), nil, "", 200)
 	d = get()
@@ -130,7 +130,7 @@ func TestBusinessTaskReplanInvalidatesApproval(t *testing.T) {
 	db.Model(&types.BusinessTask{}).Where("id = ?", task.ID).Update("deadline", cutoff)
 	customer := types.Customer{ShopID: shop.ID, Name: "截止后顾客"}
 	db.Create(&customer)
-	call(t, r, "POST", base+"/orders", map[string]any{"customer_id": customer.ID, "status": "completed", "items": []any{map[string]any{"product_id": p.ID, "sku_id": p.SKUs[0].ID, "quantity": 1}}}, "", 201)
+	createReceivedOrder(t, r, base, map[string]any{"customer_id": customer.ID, "status": "processing", "items": []any{map[string]any{"product_id": p.ID, "sku_id": p.SKUs[0].ID, "quantity": 1}}}, "")
 	observed := dataAs[types.BusinessObservation](t, call(t, r, "POST", fmt.Sprintf("%s/business-tasks/%d/observations", base, task.ID), map[string]any{}, "", 201))
 	if observed.SalesUnits != 0 || !observed.Until.Equal(cutoff.Truncate(time.Microsecond)) {
 		t.Fatal("counted sales after deadline", observed)

@@ -43,7 +43,7 @@ func TestDecisionApprovalExecutionAndFeedback(t *testing.T) {
 	}
 	customer := types.Customer{ShopID: shop.ID, Name: "验证反馈顾客"}
 	db.Create(&customer)
-	order := dataAs[types.Order](t, call(t, r, "POST", base+"/orders", map[string]any{"customer_id": customer.ID, "status": "completed", "items": []any{map[string]any{"product_id": p.ID, "sku_id": p.SKUs[0].ID, "quantity": 1}}}, "", 201))
+	order := dataAs[types.Order](t, createReceivedOrder(t, r, base, map[string]any{"customer_id": customer.ID, "status": "processing", "items": []any{map[string]any{"product_id": p.ID, "sku_id": p.SKUs[0].ID, "quantity": 1}}}, ""))
 	interim := dataAs[types.DecisionFeedbackView](t, call(t, r, "POST", path+"/evaluate", map[string]any{"version": d.Version, "owner_notes": "同期没有对照组"}, "interim-feedback", 200))
 	if !interim.Interim || !strings.Contains(string(interim.ActualOutcome), `"sales_units":1`) || !strings.Contains(string(interim.Evaluation), "没有对照组") {
 		t.Fatal("interim feedback lost basis")
@@ -163,7 +163,7 @@ func TestAnalysisToolsUseCohortRefundsAndUnknownProfit(t *testing.T) {
 	db.Create(&customer)
 	var first types.Order
 	for i := 0; i < 2; i++ {
-		o := dataAs[types.Order](t, call(t, r, "POST", base+"/orders", map[string]any{"customer_id": customer.ID, "status": "completed", "items": []any{map[string]any{"product_id": p.ID, "sku_id": p.SKUs[0].ID, "quantity": 1}}}, "", 201))
+		o := dataAs[types.Order](t, createReceivedOrder(t, r, base, map[string]any{"customer_id": customer.ID, "status": "processing", "items": []any{map[string]any{"product_id": p.ID, "sku_id": p.SKUs[0].ID, "quantity": 1}}}, ""))
 		if i == 0 {
 			first = o
 		}
