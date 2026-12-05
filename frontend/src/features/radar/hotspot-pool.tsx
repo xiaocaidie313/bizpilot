@@ -1,14 +1,13 @@
+import { StatusBadge } from '@/components/business/status-badge'
 import { useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
-import { ArrowUpRight, ChevronLeft, ChevronRight, Radio, TrendingUp } from 'lucide-react'
+import { ArrowUpRight, ChevronLeft, ChevronRight, Radio } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { dateTime } from '@/lib/format'
 import type { Hotspot } from './external-hotspots'
 
 const PAGE_SIZE = 20
 const platforms: Record<string, string> = { douyin: '抖音', weibo: '微博', xiaohongshu: '小红书' }
-const trends: Record<string, string> = { rising: '上升趋势', observing: '持续观察', insufficient: '历史不足', stale: '已过期' }
-const stages: Record<string, string> = { ready: '达到自动入选门槛', collecting: '继续积累证据', unmatched: '缺少店铺关联', stale: '信号已过期' }
 
 function httpURL(value?: string) {
   try {
@@ -51,9 +50,9 @@ export function HotspotPool({ rows, pending, onPromote }: { rows: Hotspot[]; pen
             <div className="hotspot-tags"><span>{h.category || '待分类'}</span>{h.tags?.map(tag => <span key={tag}>{tag}</span>)}{h.rank != null && <span className="hotspot-rank">榜单第 {h.rank} 名</span>}</div>
             <div className="hotspot-meta"><time dateTime={h.last_seen_at}>{dateTime(h.last_seen_at)}</time>{httpURL(h.url) && <a href={httpURL(h.url)} target="_blank" rel="noreferrer">查看原始来源<ArrowUpRight size={13} aria-hidden="true" /></a>}</div>
           </div>
-          <div className="hotspot-action"><span>{stages[h.candidate_stage] ?? '待检查'}</span><Button variant={h.eligible ? 'default' : 'outline'} disabled={pending || h.candidate_stage === 'unmatched' || h.candidate_stage === 'stale'} onClick={() => onPromote(h)}>{h.eligible ? '打开机会' : '纳入观察'}<ArrowUpRight size={14} aria-hidden="true" /></Button></div>
+          <div className="hotspot-action"><StatusBadge domain="candidate" status={h.candidate_stage} size="compact" /><Button variant={h.eligible ? 'default' : 'outline'} disabled={pending || h.candidate_stage === 'unmatched' || h.candidate_stage === 'stale'} onClick={() => onPromote(h)}>{h.eligible ? '打开机会' : '纳入观察'}<ArrowUpRight size={14} aria-hidden="true" /></Button></div>
           <div className="hotspot-analysis">
-            <div><span className={`hotspot-trend hotspot-trend-${h.trend_status}`}><TrendingUp size={14} aria-hidden="true" />{trends[h.trend_status] ?? h.trend_status}</span>{h.growth != null && <strong className="hotspot-growth">{h.growth > 0 ? '+' : ''}{(h.growth * 100).toFixed(1)}%<small>同来源变化</small></strong>}<p>{h.trend_reason}</p></div>
+            <div><StatusBadge domain="trend" status={h.trend_status} size="compact" />{h.growth != null && <strong className="hotspot-growth">{h.growth > 0 ? '+' : ''}{(h.growth * 100).toFixed(1)}%<small>同来源变化</small></strong>}<p>{h.trend_reason}</p></div>
             <div><span className="hotspot-analysis-label">店铺关联</span><p>{h.match_reasons.length ? h.match_reasons.join('；') : '尚无明确匹配依据'}</p></div>
           </div>
           <details className="hotspot-history"><summary>历史快照 · {h.snapshots.length} 条</summary><div>{h.snapshots.map(s => <p key={s.id}><time dateTime={s.fetched_at}>{dateTime(s.fetched_at)}</time><span>热度 {s.heat ?? '未知'}</span><span>排名 {s.rank ?? '未知'}</span></p>)}</div></details>

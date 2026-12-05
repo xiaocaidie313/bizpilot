@@ -1,6 +1,7 @@
+import { usePageContext } from '@/hooks/use-page-context'
 import { MerchandiseImage } from '@/components/business/merchandise-image'
 import { formStrings, useListParams } from '@/lib/business-helpers'
-import { useCallback, useMemo, useState, useEffect } from 'react'
+import { useCallback, useMemo, useState, useEffect, useRef } from 'react'
 import type { FormEvent } from 'react'
 import { Plus, RefreshCw } from 'lucide-react'
 import { api } from '@/api/business'
@@ -32,10 +33,15 @@ import { prepareInventoryInvestigation } from '@/features/chat/inventory-investi
 import { InventoryCostSection } from '@/features/cost/inventory-cost'
 import { CostWorkspace } from '@/features/cost/cost-workspace'
 import { costMoney } from '@/lib/costs'
+import './product-location.css'
 
 export function ProductsPage() {
   const shop = useConnectionStore((s) => s.shopId)
   const { params, page, pageSize, update } = useListParams()
+  const isProductList = !['inventory', 'signals', 'metrics', 'costs'].includes(params.get('view') ?? '')
+  const requestedProduct = Number(params.get('product_id'))
+  const locatedProductId = isProductList && Number.isSafeInteger(requestedProduct) && requestedProduct > 0 ? requestedProduct : undefined
+  const productLocation = useRef<HTMLDivElement>(null)
   const contextScope = `${shop}:/products`
   const analysisContext = usePageContextStore(s => s.contexts[contextScope])
   useEffect(() => () => usePageContextStore.getState().set(contextScope), [contextScope])
@@ -57,8 +63,26 @@ export function ProductsPage() {
     [params, page, pageSize],
   )
   const products = useApiResource(
-    useCallback((signal: AbortSignal) => api.products(shop, query, signal), [shop, query]),
+    useCallback(async (signal: AbortSignal) => {
+      if (locatedProductId) {
+        const product = await api.product(shop, locatedProductId, signal)
+        return { data: [product], pagination: { page: 1, page_size: pageSize, total: 1 } }
+      }
+      return api.products(shop, query, signal)
+    }, [shop, query, locatedProductId, pageSize]),
   )
+  useEffect(() => {
+    if (!locatedProductId || products.loading) return
+    const location = productLocation.current
+    if (!location) return
+    const target = location.querySelector<HTMLButtonElement>(`button[data-product-id="${locatedProductId}"]`)
+    const frame = requestAnimationFrame(() => {
+      // Scope scrolling to the workspace; keep the destination keyboard-accessible.
+      ;(target ?? location).focus({ preventScroll: true })
+      ;(target?.closest('tr') ?? location).scrollIntoView({ block: 'center', behavior: 'instant' })
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [locatedProductId, products.data, products.error, products.loading])
   const filters = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     setValidation(undefined)
@@ -69,6 +93,7 @@ export function ProductsPage() {
       if (min !== undefined && max !== undefined && min > max)
         throw new Error('最低价格不能高于最高价格。')
       update({
+        product_id: undefined,
         keyword: data.keyword.trim(),
         min_price: min,
         max_price: max,
@@ -183,6 +208,7 @@ export function ProductsPage() {
                 variant="ghost"
                 onClick={() =>
                   update({
+                    product_id: undefined,
                     keyword: undefined,
                     min_price: undefined,
                     max_price: undefined,
@@ -197,7 +223,12 @@ export function ProductsPage() {
             </form>
             <ErrorNotice error={validation} />
           </BusinessCard>
+          <div ref={productLocation} className="product-location" data-located={locatedProductId ? 'true' : undefined} tabIndex={locatedProductId ? -1 : undefined}>
           <BusinessCard>
+            {locatedProductId && <div className="product-location-banner" role="status">
+              <div><strong>{products.loading ? '正在定位' : products.error ? '无法定位' : '已定位'}商品 #{locatedProductId}</strong><p>仅展示本次跳转的商品，查看全部商品可恢复完整列表。</p></div>
+              <Button variant="outline" onClick={() => update({ product_id: undefined, page: 1 })}>查看全部商品</Button>
+            </div>}
             <ResourceView resource={products}>
               {(result) => (
                 <>
@@ -211,7 +242,7 @@ export function ProductsPage() {
                         label: '商品名称',
                         image: p => p.title,
                         render: (p) => (
-                          <button className="text-link" onClick={() => { usePageContextStore.getState().set(contextScope, { ...usePageContextStore.getState().contexts[contextScope], selected_product_id: p.id }); setDetail(p.id) }}>
+                          <button className="text-link" data-product-id={p.id} onClick={() => { usePageContextStore.getState().set(contextScope, { ...usePageContextStore.getState().contexts[contextScope], selected_product_id: p.id }); setDetail(p.id) }}>
                             {p.title || '未提供名称'}
                           </button>
                         ),
@@ -253,6 +284,7 @@ export function ProductsPage() {
               )}
             </ResourceView>
           </BusinessCard>
+          </div>
         </>
       )}
       {editing && (
@@ -269,7 +301,7 @@ export function ProductsPage() {
         </Modal>
       )}
       {detail !== null && (
-        <Modal open wide title="商品详情" onClose={() => setDetail(null)}>
+        <Modal open wide contextual title="商品详情" onClose={() => setDetail(null)}>
           <ProductDetail id={detail} />
         </Modal>
       )}
@@ -317,10 +349,11 @@ function ProductForm({ product, onDone }: { product?: Product; onDone: () => voi
   </form>
 }
 function ProductDetail({ id }: { id: number }) {
-  const shop = useConnectionStore((s) => s.shopId)
+    const shop = useConnectionStore((s) => s.shopId)
   const product = useApiResource(
     useCallback((signal: AbortSignal) => api.product(shop, id, signal), [shop, id]),
   )
+  usePageContext({page:"product_detail",entity:{type:"product",id,name:product.data?.title}})
   return (
     <ResourceView resource={product}>
       {(p) => (<>

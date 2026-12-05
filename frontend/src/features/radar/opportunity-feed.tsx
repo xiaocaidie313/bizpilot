@@ -1,3 +1,5 @@
+import { StatusBadge } from '@/components/business/status-badge'
+import { isSimulatedOpportunity, opportunityCardSummary, opportunityTitle } from './opportunity-presentation'
 import { useCallback } from 'react'
 import { Link } from 'react-router'
 import { ArrowRight, CheckCheck, Compass, Eye, Store, TrendingUp } from 'lucide-react'
@@ -6,13 +8,12 @@ import type { Opportunity } from '@/api/types'
 import { EmptyState, ErrorNotice, Pager, ResourceView } from '@/components/business/common'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useApiMutation, useApiResource } from '@/hooks/use-api-resource'
 import { useConnectionStore } from '@/stores/connection-store'
 import { useListParams } from '@/lib/business-helpers'
 import { dateTime } from '@/lib/format'
-import { opportunityKinds, opportunityLabels, recommendationLabels } from '@/lib/radar'
 
 const filters = [['all', '全部'], ['internal', '内部发现'], ['external', '外部发现'], ['watch', '持续观察'], ['processed', '已处理']] as const
 const historical = (o: Opportunity) => o.status === 'archived' || !o.signal_active
@@ -51,8 +52,8 @@ export function OpportunityFeed({ onOpen, onInvestigate }: { onOpen: (o: Opportu
             const internal = o.kind.startsWith('internal_')
             const Icon = historical(o) ? CheckCheck : watching(o) ? Eye : internal ? Store : TrendingUp
             return <Card key={o.id} className="radar-opportunity">
-              <CardHeader><div className="radar-card-meta"><Badge variant="secondary"><Icon aria-hidden="true" data-icon="inline-start" />{internal ? '内部发现' : '外部发现'}</Badge><Badge variant={o.recommendation === 'follow_up' && !historical(o) ? 'default' : 'outline'}>{historical(o) ? o.status === 'archived' ? '已归档' : '信号已结束' : recommendationLabels[o.recommendation] ?? '待评估'}</Badge></div><CardTitle><h3><button onClick={() => onOpen(o)}>{o.title}</button></h3></CardTitle><CardDescription>{opportunityKinds[o.kind] ?? '经营发现'} · {opportunityLabels[o.status] ?? o.status}</CardDescription></CardHeader>
-              <CardContent><p className="radar-card-signal">{o.signal_summary || '打开详情，查看本次发现的依据。'}</p><div className="radar-card-relation"><strong>与本店的关系</strong><p>{o.match_reasons?.join('；') || '关联依据仍需核对，先查看详情。'}</p></div>{o.risks?.length > 0 && <p className="radar-card-risk">需注意：{o.risks[0]}</p>}</CardContent>
+              <CardHeader><div className="radar-card-meta"><Badge variant="secondary"><Icon aria-hidden="true" data-icon="inline-start" />{internal ? '内部发现' : '外部发现'}</Badge><StatusBadge domain={historical(o) ? "opportunity" : "recommendation"} status={historical(o) ? o.status === 'archived' ? 'archived' : 'inactive' : o.recommendation} />{isSimulatedOpportunity(o)&&<Badge variant="outline">模拟数据</Badge>}</div><CardTitle><h3><button className="text-link" onClick={() => onOpen(o)}>{opportunityTitle(o)}</button></h3></CardTitle></CardHeader>
+              <CardContent><p className="radar-card-signal">{opportunityCardSummary(o)}</p>{(o.gross_profit!=null||o.cost_coverage!=null)&&<dl className="radar-card-facts">{o.gross_profit!=null&&<div><dt>初评毛利</dt><dd>¥{(o.gross_profit/100).toFixed(2)}</dd></div>}{o.cost_coverage!=null&&<div><dt>成本覆盖</dt><dd>{(o.cost_coverage*100).toFixed(0)}%</dd></div>}</dl>}</CardContent>
               <CardFooter><time dateTime={o.last_scanned_at}>更新于 {dateTime(o.last_scanned_at)}</time><div><Button variant="outline" disabled={analysis.pending} onClick={() => analysis.run(async () => onInvestigate(o))}>AI 深入分析</Button><Button onClick={() => onOpen(o)}>查看机会<ArrowRight data-icon="inline-end" /></Button></div></CardFooter>
             </Card>
           })}</div>}

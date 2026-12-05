@@ -1,3 +1,4 @@
+import { StatusBadge } from '@/components/business/status-badge'
 import { useCallback, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import type { Opportunity } from '@/api/types'
@@ -18,7 +19,6 @@ interface Endpoint { id: string; provider: string; platform: string; mode: strin
 interface Providers { endpoints: Endpoint[]; configured: Record<string, boolean> }
 interface Source { id: number; endpoint: string; keyword: string; interval_hours: number; daily_limit: number; enabled: boolean; version: number; next_run_at: string; blocked_reason: string }
 interface Collection { id: number; source_id: number; status: string; request_id: string; cost: string; currency: string; item_count: number; message: string; created_at: string; has_more: boolean }
-const runLabels: Record<string, string> = { running: '采集中', completed: '已完成', failed: '失败', outcome_unknown: '结果待核对' }
 export function ExternalHotspots() {
   const shop = useConnectionStore(s => s.shopId)
   const navigate=useNavigate()
@@ -59,21 +59,21 @@ export function ExternalHotspots() {
           <label>采集间隔（小时）<Input name="interval_hours" aria-label="采集间隔" type="number" min="1" max="168" defaultValue="6" required /></label>
           <label>每天最多调用次数<Input name="daily_limit" aria-label="每日调用上限" type="number" min="1" max="12" defaultValue="4" required /></label>
         </div>
-        <p className="form-hint">{spec && `${p.configured[spec.provider] ? '后端密钥已配置' : '后端密钥未配置'} · ${spec.mode === 'monitor' ? '主动监测' : '被动发现'} · 文档单次价格 ${spec.price} ${spec.currency}。每次仅获取一页，按供应商实际账单记录费用。`}</p>
+        <p className="form-hint">{spec && <><StatusBadge domain="source" status={p.configured[spec.provider] ? 'configured' : 'unconfigured'} size="compact" /> · {spec.mode === 'monitor' ? '主动监测' : '被动发现'} · 文档单次价格 {spec.price} {spec.currency}。每次仅获取一页，按供应商实际账单记录费用。</>}</p>
         <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}><input name="enabled" type="checkbox" style={{ width: 'auto', minHeight: 'auto' }} />启用定时采集（按上述间隔及每日上限调用收费接口）</label>
         <SubmitButton pending={mutation.pending}>保存采集源</SubmitButton>
       </form>}</ResourceView></details>
       {notice && <p role="status">{notice}</p>}<ErrorNotice error={mutation.error} />
       <ResourceView resource={sources}>{rows => <>{!rows.length && <p className="form-hint">尚未配置采集源。保存后点击“采集一页”，开始积累真实快照。</p>}<DataTable rows={rows} rowKey={s => s.id} columns={[
         { key: 'source', label: '采集源', render: s => <>{providers.data?.endpoints.find(e => e.id === s.endpoint)?.label ?? s.endpoint}<small>{s.keyword || '热榜发现'}</small></> },
-        { key: 'schedule', label: '采集计划', render: s => <>{s.enabled ? `每 ${s.interval_hours} 小时` : '手动采集'}<small>每日最多 {s.daily_limit} 次；{s.enabled ? `下次 ${dateTime(s.next_run_at)}` : '定时已关闭'}</small></> },
+        { key: 'schedule', label: '采集计划', render: s => <><StatusBadge domain="source" status={s.blocked_reason ? 'blocked' : s.enabled ? 'enabled' : 'disabled'} size="compact" /><small>{s.enabled ? `每 ${s.interval_hours} 小时` : '手动采集'}</small><small>每日最多 {s.daily_limit} 次；{s.enabled ? `下次 ${dateTime(s.next_run_at)}` : '按需手动采集'}</small></> },
         { key: 'actions', label: '操作', render: s => <div className="form-actions"><Button variant="outline" disabled={mutation.pending || !!s.blocked_reason} onClick={() => collect(s)}>采集一页（收费）</Button><Button variant="outline" disabled={mutation.pending} onClick={() => toggle(s)}>{s.blocked_reason ? '已核对账单，重新启用' : s.enabled ? '关闭定时' : '启用定时'}</Button>{s.blocked_reason && <small>已暂停：{s.blocked_reason}。先核对供应商账单和密钥状态。</small>}</div> },
       ]} /></>}</ResourceView>
     </BusinessCard>
     <BusinessCard><ResourceView resource={hotspots}>{rows => <HotspotPool key={shop} rows={rows} pending={mutation.pending} onPromote={promote} />}</ResourceView></BusinessCard>
     <BusinessCard><h3>采集记录</h3><ResourceView resource={collections}>{rows => <DataTable rows={rows} rowKey={r => r.id} columns={[
       { key: 'time', label: '调用时间', render: r => dateTime(r.created_at) },
-      { key: 'status', label: '结果', render: r => <>{runLabels[r.status] ?? r.status}<small>{r.item_count} 条 · {r.message}{r.has_more ? '（仅已取第一页）' : ''}</small></> },
+      { key: 'status', label: '结果', render: r => <><StatusBadge domain="collection" status={r.status} /><small>{r.item_count} 条 · {r.message}{r.has_more ? '（仅已取第一页）' : ''}</small></> },
       { key: 'cost', label: '实际费用', render: r => r.cost ? `${r.cost} ${r.currency}` : '未取得账单金额' },
       { key: 'request', label: '供应商请求号', render: r => r.request_id || '无' },
     ]} />}</ResourceView></BusinessCard>

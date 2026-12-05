@@ -1,3 +1,6 @@
+import { RelatedPageNavigation } from '@/components/business/related-page-navigation'
+import { StatusBadge } from '@/components/business/status-badge'
+import { usePageContext } from '@/hooks/use-page-context'
 import { MerchandiseLabel } from '@/components/business/merchandise-image'
 import { useCallback, useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
@@ -25,13 +28,14 @@ export function TasksPage() {
       <Button variant="outline" onClick={() => useConnectionStore.getState().invalidate()}>刷新任务</Button>
       <Button onClick={() => setCreating(true)}>新建验证任务</Button>
     </PageHeader>
+      <RelatedPageNavigation section="actions" />
     <BusinessCard><p className="form-hint">行动首版只运行采购情景模拟，不改变库存、现金或向供应商下单。后台规则定期记录业务观测，不调用付费模型；同期成交不代表模拟的因果效果。</p>
       <label>任务状态<select aria-label="任务状态" value={status} onChange={e => update({ status: e.target.value })}><option value="">全部状态</option>{Object.entries(businessTaskLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
     </BusinessCard>
     <BusinessCard><ResourceView resource={tasks}>{result => <>
       <DataTable rows={result.data} rowKey={t => t.id} columns={[
-        { key: 'title', label: '任务', render: t => <button className="text-link" onClick={() => update({ task_id: t.id, page })}>{t.title} · #{t.id}</button> },
-        { key: 'status', label: '状态', render: t => businessTaskLabels[t.status] ?? t.status },
+        { key: 'title', label: '任务', render: t => <button className="text-link" onClick={() => update({ task_id: t.id, opportunity_id:t.source_kind==='opportunity'?t.source_id:undefined, page })}>{t.title} · #{t.id}</button> },
+        { key: 'status', label: '状态', render: t => <StatusBadge domain="task" status={t.status} /> },
         { key: 'target', label: '成交件数目标', render: t => t.target_units },
         { key: 'budget', label: '任务预算上限', render: t => money(t.budget_max) },
         { key: 'plan', label: '计划版本', render: t => `V${t.plan_version}` },
@@ -39,7 +43,7 @@ export function TasksPage() {
       ]} /><Pager pagination={result.pagination} onPage={page => update({ page })} />
     </>}</ResourceView></BusinessCard>
     {creating && <Modal open wide title="新建验证任务" onClose={() => setCreating(false)}><BusinessTaskForm onDone={id => { setCreating(false); update({ task_id: id, page }) }} /></Modal>}
-    {selected > 0 && Number.isSafeInteger(selected) && <Modal open wide title={`经营任务详情 · #${selected}`} onClose={() => { update({ task_id: undefined, page }); useConnectionStore.getState().invalidate() }}><TaskDetail id={selected} /></Modal>}
+    {selected > 0 && Number.isSafeInteger(selected) && <Modal open wide contextual title={`经营任务详情 · #${selected}`} onClose={() => { update({ task_id: undefined, opportunity_id: undefined, page }); useConnectionStore.getState().invalidate() }}><TaskDetail id={selected} /></Modal>}
   </div>
 }
 
@@ -100,10 +104,12 @@ export function BusinessTaskForm({ initial, seed, onDone, submitOverride }: { in
 function TaskDetail({ id }: { id: number }) {
   const shop = useConnectionStore(s => s.shopId)
   const resource = useApiResource(useCallback(signal => api.businessTask(shop, id, signal), [shop, id]))
+  usePageContext({page:'task_detail',entity:{type:'task',id},pending:true},20)
   return <ResourceView resource={resource}>{task => <TaskContents task={task} refresh={resource.reload} />}</ResourceView>
 }
 function TaskContents({ task, refresh }: { task: BusinessTaskDetail; refresh: () => void }) {
   const shop = useConnectionStore(s => s.shopId)
+  usePageContext({page:'task_detail',entity:{type:'task',id:task.id,name:task.title},related_opportunity_id:task.source_kind==='opportunity'?task.source_id:undefined,pending:false},30)
   const mutation = useApiMutation()
   const key = useIdempotencyKey()
   const [editing, setEditing] = useState(false)
@@ -123,8 +129,8 @@ function TaskContents({ task, refresh }: { task: BusinessTaskDetail; refresh: ()
   }
   if (editing) return <div className="business-form"><Button variant="outline" onClick={() => setEditing(false)}>返回任务详情</Button><BusinessTaskForm initial={task} onDone={() => setEditing(false)} /></div>
   return <div className="business-form">
-    <dl className="detail-grid"><dt>任务</dt><dd>{task.title}</dd><dt>目标</dt><dd>{task.objective || `观察期成交至少${task.target_units}件`}</dd><dt>状态</dt><dd>{businessTaskLabels[task.status] ?? task.status}</dd><dt>当前计划</dt><dd>V{task.plan_version}</dd><dt>下次检查</dt><dd>{dateTime(task.next_run_at)}</dd><dt>观察截止</dt><dd>{dateTime(task.deadline)}</dd></dl>
-    <p className="form-hint">预算检查：{task.budget_gate.reason}。假设投入 {money(task.budget_gate.planned_cost)}，当前有效上限 {task.budget_gate.effective_cap == null ? '未知' : money(task.budget_gate.effective_cap)}。</p>
+    <dl className="detail-grid"><dt>任务</dt><dd>{task.title}</dd><dt>目标</dt><dd>{task.objective || `观察期成交至少${task.target_units}件`}</dd><dt>状态</dt><dd><StatusBadge domain="task" status={task.status} /></dd><dt>当前计划</dt><dd>V{task.plan_version}</dd><dt>下次检查</dt><dd>{dateTime(task.next_run_at)}</dd><dt>观察截止</dt><dd>{dateTime(task.deadline)}</dd></dl>
+    <p className="form-hint">预算检查：<StatusBadge domain="budget" status={task.budget_gate.status} /> {task.budget_gate.reason}。假设投入 {money(task.budget_gate.planned_cost)}，当前有效上限 {task.budget_gate.effective_cap == null ? '未知' : money(task.budget_gate.effective_cap)}。</p>
     {action && <p>当前假设：商品 #{action.product_id}{action.sku_id ? ` / SKU #${action.sku_id}` : ''}，采购 {action.quantity} 件，进价 {money(action.unit_cost)}、售价 {money(action.sale_price)}，假设售罄率 {(action.assumed_sell_bps / 100).toFixed(2)}%。</p>}
     <div className="form-actions">
       <Button variant="outline" disabled={mutation.pending} onClick={refresh}>刷新任务详情</Button>
@@ -149,7 +155,7 @@ function TaskContents({ task, refresh }: { task: BusinessTaskDetail; refresh: ()
     <DataTable rows={task.observations} rowKey={o => o.id} columns={[
       { key: 'time', label: '观测时间', render: o => dateTime(o.observed_at) }, { key: 'source', label: '来源', render: o => o.source === 'scheduled' ? '定时检查' : '手动检查' },
       { key: 'version', label: '计划', render: o => `V${o.plan_version}` }, { key: 'sales', label: '同期成交件数', render: o => o.sales_units },
-      { key: 'stock', label: '观测现货', render: o => o.stock }, { key: 'goal', label: '目标', render: o => o.target_reached ? '已达标' : '尚未达标' },
+      { key: 'stock', label: '观测现货', render: o => o.stock }, { key: 'goal', label: '目标', render: o => <StatusBadge domain="goal" status={o.target_reached ? 'reached' : 'pending'} /> },
     ]} />
     <p className="form-hint">最近展示 {task.observations.length} 条观测，共 {task.observation_total} 条；记录持久保存。观察期间详情每5秒更新，重新规划时暂停自动更新。</p>
     <details><summary className="text-link">计划与审批记录</summary>{task.plans.map(p => <p key={p.id}>V{p.version}：{p.steps}</p>)}{task.approvals.map(a => <p key={a.id}>审批 #{a.id} · 方案 #{a.action_id} · 有效至 {dateTime(a.expires_at)}</p>)}</details>
