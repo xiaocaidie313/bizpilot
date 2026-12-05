@@ -160,6 +160,7 @@ export function Dashboard({ salesOnly = false }: { salesOnly?: boolean }) {
         </Button>
         <Button
           variant="outline"
+          className="navigation-action"
           onClick={() =>
             navigate(`/data?tab=exports&start_date=${range.start}&end_date=${range.end}`)
           }

@@ -10,6 +10,6 @@ export function chartTheme() {
     muted: color('--muted-foreground'),
     border: color('--border'),
     surface: color('--card'),
-    area: color('--ui-highlight-soft'),
+    area: color('--chart-area'),
   }
 }

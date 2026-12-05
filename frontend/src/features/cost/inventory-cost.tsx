@@ -1,3 +1,4 @@
+import { StatusBadge } from '@/components/business/status-badge'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link } from 'react-router'
@@ -37,6 +38,7 @@ export function InventoryCostSection({product}: {product: Product}) {
     <h3 className="section-title">库存成本与毛利</h3>
     {product.has_variants && <label>分析颜色尺码<select aria-label="成本分析规格" value={sku} onChange={e => {setSKU(e.target.value); setPage(1)}}><option value="">全部已建档规格</option>{product.skus?.map(s => <option key={s.id} value={s.id}>{s.color} / {s.size} · SKU #{s.id}</option>)}</select></label>}
     <ResourceView resource={inventory}>{v => <>
+      <StatusBadge domain="profit" status={v.status} />
       <dl className="detail-grid"><dt>当前现货</dt><dd>{v.stock} 件</dd><dt>已知成本现货</dt><dd>{v.known_quantity} 件 · {money(v.known_inventory_cost)}</dd><dt>未知成本现货</dt><dd>{v.unknown_quantity} 件</dd><dt>全量库存成本</dt><dd>{costMoney(v.inventory_cost)}</dd></dl>
       <DataTable rows={v.units} rowKey={u => u.sku_id ?? 'simple'} columns={[
         {key: 'spec', label: '规格', render: u => u.sku_id ? `${u.color} / ${u.size}` : '未分规格'},

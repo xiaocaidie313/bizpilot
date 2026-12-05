@@ -1,3 +1,4 @@
+import { StatusBadge } from '@/components/business/status-badge'
 import { useCallback } from 'react'
 import { costApi } from '@/api/cost'
 import type { ProfitSummary } from '@/api/cost'
@@ -10,6 +11,7 @@ import { costMoney } from '@/lib/costs'
 
 export function ProfitFacts({data}: {data: ProfitSummary}) {
   return <>
+    <StatusBadge domain="profit" status={data.status} />
     <dl className="detail-grid">
       <dt>净销售额</dt><dd>{costMoney(data.net_sales_amount)}</dd>
       <dt>销售成本</dt><dd>{costMoney(data.sales_cost)}</dd>

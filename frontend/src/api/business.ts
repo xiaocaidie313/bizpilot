@@ -79,6 +79,8 @@ async function entity<T>(path: string, signal?: AbortSignal) {
   return value
 }
 export const api = {
+  customerProfile: (shop: number, signal?: AbortSignal) =>
+    entity<import("./types").CustomerProfileSummary>(shopPath(shop, "analytics/customer-profile"), signal),
   radarTopics: (shop: number, signal?: AbortSignal) => rows<RadarTopic>(shopPath(shop, 'radar/topics'), undefined, signal),
   radarTopic: (shop: number, id: number, signal?: AbortSignal) => entity<RadarTopicDetail>(shopPath(shop, `radar/topics/${id}`), signal),
   createRadarTopic: (shop: number, body: RadarTopicInput, key: string) => dataRequest<RadarTopic>(shopPath(shop, 'radar/topics'), { method: 'POST', body, idempotencyKey: key }),

@@ -2,7 +2,16 @@ import type { InventorySignalKind } from '@/api/types'
 
 export type ConversationId = string | number
 export type ChatMessageStatus = 'complete' | 'connecting' | 'streaming' | 'stopped' | 'error'
+export interface ConversationScope { scope_type: 'global' | 'opportunity'; scope_id: number }
+export interface PageEntity { type: 'product' | 'opportunity' | 'decision' | 'task' | 'topic'; id: number; name?: string }
+export interface PageSimulation {
+ status: 'prepared' | 'editing'; strategy: 'purchase_simulation' | 'observe_existing'; product_id: number; sku_id?: number | null
+ quantity: number | null; unit_cost: number | null; sale_price: number | null; budget_max: number | null
+ target_units: number | null; observation_days: number | null; assumed_sell_bps: number | null; proposal_hash?: string
+}
 export interface ChatContext {
+ page?: string; entity?: PageEntity; selected_decision_id?: number; selected_topic_id?: number; selected_sku_id?: number; related_opportunity_id?: number; simulation?: PageSimulation
+
   shop_id: number
   module: string
   path: string
@@ -57,6 +66,9 @@ export interface ToolExecution {
   error?: string
 }
 export interface ChatSession {
+ businessScope?: ConversationScope
+ scopeResolved?: boolean
+ conversationMeta?: { scope_type: string; scope_id: number | null }
   draft: string
   messages: ChatMessage[]
   conversationId?: ConversationId

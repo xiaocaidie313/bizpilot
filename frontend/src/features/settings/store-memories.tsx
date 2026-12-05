@@ -1,3 +1,4 @@
+import { StatusBadge } from '@/components/business/status-badge'
 import { useCallback, useState } from 'react'
 import type { FormEvent } from 'react'
 import { memoryApi } from '@/api/memories'
@@ -22,7 +23,7 @@ export function StoreMemories() {
     <label>记忆状态<select aria-label="记忆状态" value={status} onChange={e=>{setStatus(e.target.value);setPage(1)}}><option value="">全部状态</option>{Object.entries(statuses).map(([s,l])=><option value={s} key={s}>{l}</option>)}</select></label>
     <ResourceView resource={resource}>{result=><><DataTable rows={result.data} rowKey={r=>r.id} columns={[
       {key:'memory',label:'偏好',render:r=><>{labels[r.type]} · {r.key}<p>{r.value}</p></>},
-      {key:'status',label:'状态与到期',render:r=><>{statuses[r.status]}<small>{r.expires_at?dateTime(r.expires_at):'未设到期'}</small></>},
+      {key:'status',label:'状态与到期',render:r=><><StatusBadge domain="memory" status={r.status}/><small>{r.expires_at?dateTime(r.expires_at):'未设到期'}</small></>},
       {key:'source',label:'来源',render:r=>r.source_message_id?`会话 #${r.source_conversation_id} / 消息 #${r.source_message_id}`:'店主手工填写'},
       {key:'actions',label:'操作',render:r=><div className="form-actions">{r.status==='candidate'&&<><Button size="sm" disabled={m.pending} onClick={()=>confirm(r,'confirmed')}>确认记忆</Button><Button size="sm" variant="ghost" disabled={m.pending} onClick={()=>confirm(r,'rejected')}>拒绝</Button></>}<Button size="sm" variant="outline" onClick={()=>setEditing(r)}>修正</Button><Button size="sm" variant="ghost" disabled={m.pending} onClick={()=>m.run(()=>memoryApi.remove(shop,r.id))}>删除</Button></div>},
     ]}/><Pager pagination={result.pagination} onPage={setPage}/></>}</ResourceView><ErrorNotice error={m.error}/>

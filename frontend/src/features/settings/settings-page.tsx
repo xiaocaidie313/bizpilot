@@ -1,3 +1,4 @@
+import { StatusBadge } from '@/components/business/status-badge'
 import { formStrings } from '@/lib/business-helpers'
 import { useCallback, useState } from 'react'
 import type { FormEvent } from 'react'
@@ -65,7 +66,7 @@ export function SettingsPage() {
           </p>
           <ErrorNotice error={validation} />
           {saved && (
-            <p className="success-notice" role="status">
+            <p className="success-notice" role="status"><StatusBadge status="saved" label="已保存" size="compact" />
               连接配置已保存。
             </p>
           )}

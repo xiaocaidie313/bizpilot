@@ -1,3 +1,4 @@
+import { StatusBadge } from '@/components/business/status-badge'
 import { useCallback, useState } from 'react'
 import type { FormEvent } from 'react'
 import { api } from '@/api/business'
@@ -34,7 +35,7 @@ function ProfileResource({ shopId }: { shopId: number }) {
       <Button variant="outline" onClick={() => { setSaved(false); resource.reload() }}>重新载入画像</Button>
     </div>
     <p className="form-hint">填写这家服装店的客群、品类、风格与目标，供助手在经营分析时查询。留空表示未知，金额填写 0 表示明确没有可用额度。</p>
-    {saved && <p className="success-notice" role="status">画像与约束已保存，助手下次查询时读取最新资料。</p>}
+    {saved && <p className="success-notice" role="status"><StatusBadge status="saved" label="已保存" size="compact" /> 画像与约束已保存，助手下次查询时读取最新资料。</p>}
     <ResourceView resource={resource}>{(profile) => <ProfileForm key={profile.version} shopId={shopId} profile={profile} onDirty={() => setSaved(false)} onSaved={() => { setSaved(true); resource.reload() }} />}</ResourceView>
   </BusinessCard>
 }

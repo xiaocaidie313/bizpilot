@@ -1,6 +1,8 @@
+import { StatusBadge } from '@/components/business/status-badge'
 import { MerchandiseLabel } from '@/components/business/merchandise-image'
 import type { FormEvent, ReactNode } from 'react'
 import { useState } from 'react'
+import { ContextFrame } from './context-frame'
 import { AlertCircle, Inbox, LoaderCircle, RefreshCw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -77,8 +79,7 @@ export function ResourceView<T>({
   if (resource.loading)
     return (
       <div className="api-loading" role="status">
-        <LoaderCircle size={19} className="spin" />
-        正在加载…
+        <StatusBadge status="loading" label="正在加载…" size="compact" />
       </div>
     )
   if (resource.error) return <ErrorNotice error={resource.error} retry={resource.reload} />
@@ -168,6 +169,7 @@ export function Modal({
   description = '',
   children,
   wide = false,
+  contextual = false,
 }: {
   open: boolean
   onClose: () => void
@@ -175,7 +177,9 @@ export function Modal({
   description?: string
   children: ReactNode
   wide?: boolean
+  contextual?: boolean
 }) {
+  if(contextual) return open ? <ContextFrame label={title}><header className="context-frame-header"><div><h2>{title}</h2>{description&&<p>{description}</p>}</div><Button variant="ghost" size="sm" aria-label="关闭详情" onClick={onClose}>关闭</Button></header><div className="context-frame-body">{children}</div></ContextFrame> : null
   return (
     <Dialog
       open={open}

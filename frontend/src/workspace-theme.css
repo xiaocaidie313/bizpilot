@@ -1,0 +1,134 @@
+/* Default workspace theme: near-black navigation and a white content canvas.
+   Shared semantic tokens keep business pages, charts and dialogs consistent. */
+html:root {
+  color-scheme: light;
+  --background: #ffffff;
+  --foreground: #171717;
+  --card: #ffffff;
+  --card-foreground: #171717;
+  --popover: #ffffff;
+  --popover-foreground: #171717;
+  --primary: #171717;
+  --primary-foreground: #ffffff;
+  --secondary: #f2f2f2;
+  --secondary-foreground: #404040;
+  --muted: #f5f5f5;
+  --muted-foreground: #666666;
+  --accent: #ededed;
+  --accent-foreground: #171717;
+  --destructive: #b91c1c;
+  --border: #e8e8e8;
+  --input: #d4d4d4;
+  --ring: #737373;
+  --radius: 0.75rem;
+  /* Links identify destinations independently of the neutral action palette. */
+  --link: #1d4ed8;
+  --link-hover: #1e40af;
+  --link-soft: #eff6ff;
+  --link-border: #bfdbfe;
+  /* Bright data colors stay independent of the monochrome interface. */
+  --chart-1: #4c8dff;
+  --chart-2: #35c18d;
+  --chart-3: #f4c64e;
+  --chart-4: #ef777e;
+  --chart-5: #52c8dc;
+  --chart-area: #eaf2ff;
+  --sidebar: #0b0b0b;
+  --sidebar-foreground: #525252;
+  --sidebar-primary: #171717;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #f0f0f0;
+  --sidebar-accent-foreground: #171717;
+  --sidebar-border: #e5e5e5;
+  --sidebar-ring: #737373;
+  --ui-frame: #ffffff;
+  --ui-frame-foreground: #262626;
+  --ui-frame-muted: #666666;
+  --ui-frame-border: #e5e5e5;
+  --ui-frame-badge: #f5f5f5;
+  --ui-highlight: #171717;
+  --ui-highlight-hover: #404040;
+  --ui-highlight-soft: #ededed;
+  --ui-text-secondary: #525252;
+  --ui-surface-subtle: #fafafa;
+  --ui-border-strong: #b3b3b3;
+  --ui-success: #333333;
+  --ui-success-soft: #f2f2f2;
+  --ui-success-border: #d4d4d4;
+  --ui-warning: #b91c1c;
+  --ui-warning-soft: #fef2f2;
+  --ui-warning-border: #fca5a5;
+  --ui-danger-soft: #fef2f2;
+  --ui-danger-border: #fca5a5;
+  --ui-shadow: #00000008;
+  --ui-brand-shadow: #0000000a;
+  --ui-focus-shadow: #0000000a;
+}
+
+html:root .workspace-header { border-bottom-color: var(--border); }
+html:root .workspace-header .connection-status.is-error { color: var(--primary-foreground); }
+html:root .hotspot-cover-caption { color: var(--ui-text-secondary); }
+html:root .radar-chart circle { fill: var(--chart-1); stroke: var(--card); stroke-width: 2; }
+html:root .radar-opportunity { box-shadow: 0 1px 3px var(--ui-shadow); }
+html:root .radar-opportunity:hover { border-color: var(--ui-border-strong); }
+html:root .radar-product-page .page-heading h1 { letter-spacing: -.035em; }
+html:root .page-heading-actions [data-slot='button'].bg-primary {
+  background: var(--primary);
+  color: var(--primary-foreground);
+  border-color: var(--primary);
+}
+html:root .page-heading-actions [data-slot='button'].bg-primary:hover {
+  background: var(--ui-highlight-hover);
+}
+
+/* Inverse navigation palette:
+   The sidebar owns its inverse tokens; content and dialogs remain light. */
+html:root .app-shell { background: var(--sidebar); }
+html:root .workspace-column { border-radius: 18px 0 0 0; overflow: hidden; background: var(--background); }
+html:root .sidebar {
+  color-scheme: dark;
+  --background: #0b0b0b;
+  --foreground: #eeeeee;
+  --card: #171717;
+  --card-foreground: #eeeeee;
+  --primary: #f2f2f2;
+  --primary-foreground: #171717;
+  --secondary: #262626;
+  --secondary-foreground: #dedede;
+  --muted: #222222;
+  --muted-foreground: #ababab;
+  --accent: #292929;
+  --accent-foreground: #ffffff;
+  --border: #2c2c2c;
+  --ring: #a3a3a3;
+  --sidebar-foreground: #dddddd;
+  --sidebar-accent: #292929;
+  --sidebar-accent-foreground: #ffffff;
+  --ui-text-secondary: #d0d0d0;
+  --ui-highlight: #f0f0f0;
+  --ui-surface-subtle: #171717;
+  --ui-border-strong: #505050;
+  --ui-brand-shadow: #00000000;
+  border-right-color: var(--sidebar);
+}
+html:root .sidebar .brand-symbol { color: var(--card); }
+html:root .sidebar .nav-item { color: var(--sidebar-foreground); }
+html:root .sidebar .nav-item > svg { color: var(--muted-foreground); }
+html:root .sidebar .nav-item:is(:hover, .is-active) { background: var(--accent); color: var(--accent-foreground); }
+html:root .sidebar .nav-item.is-active { box-shadow: inset 0 0 0 1px #ffffff0a, inset 0 1px 0 #ffffff0a; }
+html:root .sidebar .nav-item.is-active > svg { color: var(--accent-foreground); }
+html:root .sidebar .assistant-invite [data-slot='button'] {
+  background: var(--card);
+  color: var(--foreground);
+  border-color: var(--ui-border-strong);
+}
+html:root .sidebar .assistant-invite [data-slot='button']:hover { background: var(--accent); }
+html:root .radar-opportunity {
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  box-shadow: 0 2px 10px var(--ui-shadow);
+}
+html:root .radar-opportunity [data-slot='card-footer'] { background: var(--card); }
+@media (max-width: 600px) {
+  html:root .workspace-column { border-top-left-radius: 12px; }
+}

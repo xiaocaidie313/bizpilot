@@ -1,3 +1,4 @@
+import { StatusBadge } from '@/components/business/status-badge'
 import { formStrings, useListParams } from '@/lib/business-helpers'
 import { useCallback, useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
@@ -165,7 +166,7 @@ function ImportWorkspace() {
                     ),
                   },
                   { key: 'type', label: '类型', render: (task) => task.resource || '—' },
-                  { key: 'status', label: '状态', render: (task) => taskLabel(task.status) },
+                  { key: 'status', label: '状态', render: (task) => <StatusBadge domain="dataTask" status={task.status} /> },
                   { key: 'success', label: '成功行', render: (task) => number(task.success_count) },
                   { key: 'failed', label: '失败行', render: (task) => number(task.failure_count) },
                   { key: 'time', label: '创建时间', render: (task) => dateTime(task.created_at) },
@@ -297,22 +298,6 @@ function ExportWorkspace() {
     </>
   )
 }
-function taskLabel(status: string) {
-  return (
-    (
-      {
-        pending: '等待处理',
-        queued: '排队中',
-        processing: '处理中',
-        running: '处理中',
-        completed: '已完成',
-        succeeded: '已完成',
-        failed: '失败',
-        partial: '部分完成',
-      } as Record<string, string>
-    )[status] || status
-  )
-}
 function TaskDetail({ kind, id }: { kind: 'import' | 'export'; id: number }) {
   const shop = useConnectionStore((s) => s.shopId)
   const task = useApiResource(
@@ -339,7 +324,7 @@ function TaskDetail({ kind, id }: { kind: 'import' | 'export'; id: number }) {
               <dt>任务编号</dt>
               <dd>#{data.id}</dd>
               <dt>状态</dt>
-              <dd>{taskLabel(data.status)}</dd>
+              <dd><StatusBadge domain="dataTask" status={data.status} /></dd>
               <dt>数据类型</dt>
               <dd>{data.resource || '—'}</dd>
               {kind === 'import' && (

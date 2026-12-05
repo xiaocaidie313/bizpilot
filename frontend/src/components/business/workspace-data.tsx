@@ -1,3 +1,4 @@
+import { StatusBadge } from '@/components/business/status-badge'
 import { useCallback } from 'react'
 import type { ReactNode } from 'react'
 import { api } from '@/api/business'
@@ -23,11 +24,11 @@ export function ConnectionStatus() {
   return (
     <button
       type="button"
-      className={`connection-status ${health.error ? 'is-error' : health.loading ? '' : 'is-connected'}`}
+      className="connection-status-trigger"
       onClick={health.reload}
       title="点击重新检查服务连接"
     >
-      {health.loading ? '检查服务…' : health.error ? '服务未连接' : '服务可达'}
+      <StatusBadge domain="connection" status={health.loading ? 'loading' : health.error ? 'disconnected' : 'connected'} size="compact" />
     </button>
   )
 }

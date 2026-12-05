@@ -1,3 +1,4 @@
+import { StatusBadge } from '@/components/business/status-badge'
 import { MerchandiseLabel } from '@/components/business/merchandise-image'
 import { useCallback, useState } from 'react'
 import { Link } from 'react-router'
@@ -53,7 +54,7 @@ export function InventorySignals({ compact = false, onInvestigate }: {
     <ResourceView resource={resource}>{(result) => <>
       <div className="inventory-signals">
         {result.data.length ? result.data.map((signal) => <article className={`inventory-signal inventory-signal-${signal.kind}`} key={signal.id} aria-label={`${signal.kind === 'out_of_stock' ? '缺货' : '低库存'}：${signal.product_title}`}>
-          <div className="inventory-signal-heading"><AlertCircle size={17} /><strong><MerchandiseLabel title={signal.product_title}/></strong><span>{signal.kind === 'out_of_stock' ? '缺货' : '低库存'}</span></div>
+          <div className="inventory-signal-heading"><AlertCircle size={17} /><strong><MerchandiseLabel title={signal.product_title}/></strong><StatusBadge domain="inventory" status={signal.kind} /></div>
           <p>当前库存 <strong>{signal.stock}</strong> 件 · {signal.kind === 'out_of_stock' ? '库存为0' : `0 < 库存 ≤ ${signal.threshold}`}</p>
           <p className="form-hint">观测时间：{dateTime(signal.observed_at)} · 商品 #{signal.product_id}</p>
           <div className="row-actions">

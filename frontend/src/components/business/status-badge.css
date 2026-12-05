@@ -1,0 +1,38 @@
+/* One state surface, shared by lists, dialogs, tool traces and service health. */
+[data-slot='badge'].status-badge {
+  --status-foreground: #64748b;
+  --status-background: #f8fafc;
+  --status-border: #e2e8f0;
+  color: var(--status-foreground);
+  background: var(--status-background);
+  border-color: var(--status-border);
+  border-radius: 6px;
+  padding: 4px 8px;
+  min-height: 28px;
+  height: auto;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.5;
+  white-space: nowrap;
+  vertical-align: middle;
+  max-width: 100%;
+  flex-shrink: 0;
+}
+.status-badge[data-tone='success'] { --status-foreground: #15803d; --status-background: #f0fdf4; --status-border: #bbf7d0; }
+.status-badge[data-tone='active'] { --status-foreground: #1d4ed8; --status-background: #eff6ff; --status-border: #bfdbfe; }
+.status-badge[data-tone='pending'] { --status-foreground: #a16207; --status-background: #fffbeb; --status-border: #fde68a; }
+.status-badge[data-tone='warning'] { --status-foreground: var(--ui-warning); --status-background: var(--ui-warning-soft); --status-border: var(--ui-warning-border); }
+.status-badge[data-tone='danger'] { --status-foreground: var(--destructive); --status-background: var(--ui-danger-soft); --status-border: var(--ui-danger-border); }
+.status-badge[data-tone='neutral'] { --status-foreground: #64748b; --status-background: #f1f5f9; --status-border: #cbd5e1; }
+.status-badge[data-tone='shipping'] { --status-foreground: #4f46e5; --status-background: #eef2ff; --status-border: #c7d2fe; }
+.status-badge[data-tone='delivered'] { --status-foreground: #0f766e; --status-background: #f0fdfa; --status-border: #99f6e4; }
+.status-badge[data-tone='returned'] { --status-foreground: #7e22ce; --status-background: #faf5ff; --status-border: #e9d5ff; }
+.status-badge[data-tone='refunding'] { --status-foreground: #0e7490; --status-background: #ecfeff; --status-border: #a5f3fc; }
+.status-badge[data-tone='returning'] { --status-foreground: #a21caf; --status-background: #fdf4ff; --status-border: #f5d0fe; }
+.status-badge[data-tone='refunded'] { --status-foreground: #be185d; --status-background: #fdf2f8; --status-border: #fbcfe8; }
+[data-slot='badge'].status-badge[data-size='compact'] { min-height: 24px; padding: 2px 6px; font-size: 11px; }
+.status-badge[data-busy='true'] > svg { animation: status-badge-spin 1.2s linear infinite; }
+.connection-status-trigger { display: inline-flex; align-items: center; border: 0; background: transparent; padding: 0; border-radius: 6px; }
+@keyframes status-badge-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .status-badge[data-busy='true'] > svg { animation: none; } }

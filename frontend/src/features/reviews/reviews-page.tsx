@@ -1,3 +1,4 @@
+import { RelatedPageNavigation } from '@/components/business/related-page-navigation'
 import { formStrings, useListParams } from '@/lib/business-helpers'
 import { useCallback, useMemo, useState } from 'react'
 import { Plus, RefreshCw } from 'lucide-react'
@@ -54,6 +55,7 @@ export function ReviewsPage() {
           登记评价
         </Button>
       </PageHeader>
+      <RelatedPageNavigation section="customers" />
       <BusinessCard>
         <ResourceView resource={summary}>
           {(s) => (

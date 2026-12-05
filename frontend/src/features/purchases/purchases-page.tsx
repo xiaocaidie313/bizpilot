@@ -1,3 +1,4 @@
+import { StatusBadge } from '@/components/business/status-badge'
 import { MerchandiseLabel } from '@/components/business/merchandise-image'
 import { useCallback, useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
@@ -60,7 +61,7 @@ export function PurchasesPage() {
       <DataTable rows={result.data} rowKey={order => order.id} columns={[
         { key: 'id', label: '采购单', render: order => <button className="text-link" onClick={() => update({ purchase_id: order.id, page })}>#{order.id}</button> },
         { key: 'supplier', label: '供应商', render: order => order.supplier },
-        { key: 'status', label: '状态', render: order => purchaseStatusLabels[order.status] },
+        { key: 'status', label: '状态', render: order => <StatusBadge domain="purchase" status={order.status} /> },
         { key: 'quantity', label: '采购件数', render: order => order.total_quantity },
         { key: 'cost', label: '采购金额', render: order => money(order.total_cost) },
         { key: 'expected', label: '预计到货', render: order => dateTime(order.expected_at) },
@@ -181,7 +182,7 @@ function PurchaseContents({ order }: { order: PurchaseOrder }) {
   return <div className="business-form">
     <dl className="detail-grid">
       <dt>供应商</dt><dd>{order.supplier}</dd>
-      <dt>状态</dt><dd>{purchaseStatusLabels[order.status]}</dd>
+      <dt>状态</dt><dd><StatusBadge domain="purchase" status={order.status} /></dd>
       <dt>采购金额</dt><dd>{money(order.total_cost)}</dd>
       <dt>采购件数</dt><dd>{order.total_quantity}</dd>
       <dt>预计到货</dt><dd>{dateTime(order.expected_at)}</dd>
