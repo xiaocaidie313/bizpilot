@@ -52,15 +52,19 @@ type Product struct {
 
 // 顾客资料----支持还没有成交的本店客户
 type Customer struct {
-	ID        uint           `gorm:"primaryKey" json:"id"`
-	ShopID    uint           `gorm:"index;uniqueIndex:customer_shop_email;uniqueIndex:customer_shop_phone" json:"shop_id"`
-	Name      string         `gorm:"not null" json:"name"`
-	Email     *string        `gorm:"uniqueIndex:customer_shop_email" json:"email"`
-	Phone     *string        `gorm:"uniqueIndex:customer_shop_phone" json:"phone"`
-	Address   string         `json:"address"`
-	CreatedAt time.Time      `json:"created_at"`
-	UpdatedAt time.Time      `json:"updated_at"`
-	DeletedAt gorm.DeletedAt `gorm:"index" json:"-"`
+	Age            *int           `json:"age"`
+	Gender         string         `json:"gender"`
+	Identity       string         `json:"identity"`
+	PreferenceTags []string       `gorm:"serializer:json" json:"preference_tags"`
+	ID             uint           `gorm:"primaryKey" json:"id"`
+	ShopID         uint           `gorm:"index;uniqueIndex:customer_shop_email;uniqueIndex:customer_shop_phone" json:"shop_id"`
+	Name           string         `gorm:"not null" json:"name"`
+	Email          *string        `gorm:"uniqueIndex:customer_shop_email" json:"email"`
+	Phone          *string        `gorm:"uniqueIndex:customer_shop_phone" json:"phone"`
+	Address        string         `json:"address"`
+	CreatedAt      time.Time      `json:"created_at"`
+	UpdatedAt      time.Time      `json:"updated_at"`
+	DeletedAt      gorm.DeletedAt `gorm:"index" json:"-"`
 }
 type OrderStatus string
 

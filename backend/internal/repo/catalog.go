@@ -145,6 +145,13 @@ func (r *Repository) GetCustomer(shop, id uint, lock, deleted bool) (types.Custo
 }
 func (r *Repository) CreateCustomer(v *types.Customer) error { return normalize(r.db.Create(v).Error) }
 func (r *Repository) UpdateCustomer(v *types.Customer, updates map[string]any) error {
-	return normalize(r.db.Model(v).Updates(updates).Error)
+	if err := normalize(r.db.Model(&types.Customer{}).Where("id = ? AND shop_id = ?", v.ID, v.ShopID).Updates(updates).Error); err != nil {
+		return err
+	}
+	fresh, err := r.GetCustomer(v.ShopID, v.ID, false, false)
+	if err == nil {
+		*v = fresh
+	}
+	return err
 }
 func (r *Repository) DeleteCustomer(v *types.Customer) error { return normalize(r.db.Delete(v).Error) }

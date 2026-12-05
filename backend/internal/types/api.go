@@ -103,10 +103,14 @@ type ProductPatch struct {
 	Price       *int64  `json:"price"`
 }
 type CustomerInput struct {
-	Name    string  `json:"name"`
-	Email   *string `json:"email"`
-	Phone   *string `json:"phone"`
-	Address string  `json:"address"`
+	Age            *int     `json:"age"`
+	Gender         string   `json:"gender"`
+	Identity       string   `json:"identity"`
+	PreferenceTags []string `json:"preference_tags"`
+	Name           string   `json:"name"`
+	Email          *string  `json:"email"`
+	Phone          *string  `json:"phone"`
+	Address        string   `json:"address"`
 }
 type CustomerPatch map[string]json.RawMessage
 type OrderLine struct {

@@ -3,7 +3,7 @@
   "info": {
     "title": "BizPilot REST API",
     "version": "1.0.0",
-    "description": "Agent 接入前后端接口。固定测试账号 bizpilot-test，无登录接口；仅可访问该账号关联店铺。启动自动补测试账号与店铺。执行 go run ./cmd/seed 可添加 3 个商品、2 位客户、7 笔历史成交，重复执行不重复写入。\n\n金额使用人民币整数分；订单创建时按当前商品价格计算，保存名称、单价和数量快照并扣库存；取消/失败只回补一次。completed_at 归属成交时间；统计按曾完成的订单计算原始成交额，后续退款不抹去成交事件，概览另返回有效退款与净额，退款按同一成交订单集合截至生成时间计算。客单价四舍五入到分；无订单返回 null；上期为零时增长率为 null 并给出原因；增长率单位为百分比。默认统计最近七个自然日截至当前时刻，Asia/Shanghai，时间范围左闭右开；周从周一开始。新客按本店历史首次完成订单判断；复购率=本周期至少完成两单的客户数/本周期成交客户数。商品排名保留成交快照名称，名称取统计期最后一笔成交快照，销售额不含订单级优惠分摊。\n\n创建订单、库存调整、退款、导入支持可选 Idempotency-Key；相同路径、相同键、相同请求重放首次结果，不同请求返回 409。幂等记录无自动过期。每单最多一条评价，评分1-5，差评<=2；软删除后仍保留该订单评价名额。商品/客户/评价软删除，订单保留快照。客户邮箱/手机号在本店唯一，留空以 null 保存；软删除后仍占用唯一值。\n\nCSV 导入字段：products 为 external_id,title,description,price,stock；customers 为 external_id,name,email,phone,address；orders 为 external_id,customer_id,status,completed_at,items_json。external_id 在本店资源内唯一，相同内容再次导入跳过并计成功，不同内容计失败；失败行单独回滚。历史订单仅支持 completed，items_json 为 [{\"product_id\":12,\"product_title\":\"历史名称\",\"quantity\":2,\"unit_price\":1800}]，必须引用本店已有商品和客户，不扣当前库存。错误 line 按 CSV 记录序号计数，表头为1。最多5MiB和10000条。导出 filters 为字符串字典，复用列表筛选与排序、不接受分页，最多10000条和50MiB；订单导出的 pending 等未完成记录不能作为历史 completed 订单直接导入。导入/导出任务存数据库并由单实例进程后台处理，重启后继续；本阶段按单个后端实例运行。\n\nPOST 返回201，导入/导出创建返回202和Location；DELETE返回204。错误统一包含code/message/request_id，X-Request-ID响应头可追踪请求。X-BizPilot-Mode=fixed-test-identity 标识当前测试模式。统计为第一版应用内聚合，适合小规模测试数据。已知成本/利润/渠道指标暂无数据模型，不提供虚构数值。\n\n服装规格：商品支持has_variants/skus，订单及库存调整按sku_id定位，取消/全额退款回补原SKU。历史商品保持未分规格。商品CSV可选has_variants/skus_json；多规格导入以skus_json汇总库存，stock列只作汇总展示。订单items_json保留sku_id/color/size；历史订单导入不扣库存。库存导出增加sku_id/sku_stock_after。\n\n采购入库：草稿→登记已下单→整单到货入库，草稿/已下单可取消。人工录入供应商、计划到货、SKU数量和进价；不调用供应商或支付，不改变店主声明现金。整单入库与各SKU、款式汇总、流水、采购状态共享事务；同一入库幂等键重放，不同键重复入库409。每单最多一条入库记录。本步不支持部分收货、修改采购行或采购退货；旧库存成本和销售毛利不作推算。"
+    "description": "Agent 接入前后端接口。固定测试账号 bizpilot-test，无登录接口；仅可访问该账号关联店铺。启动自动补测试账号与店铺。执行 go run ./cmd/seed 可添加 3 个商品、2 位客户、7 笔历史成交，重复执行不重复写入。\n\n金额使用人民币整数分；订单创建时按当前商品价格计算，保存名称、单价和数量快照并扣库存；取消/失败只回补一次。completed_at 归属成交时间；统计按曾完成的订单计算原始成交额，后续退款不抹去成交事件，概览另返回有效退款与净额，退款按同一成交订单集合截至生成时间计算。客单价四舍五入到分；无订单返回 null；上期为零时增长率为 null 并给出原因；增长率单位为百分比。默认统计最近七个自然日截至当前时刻，Asia/Shanghai，时间范围左闭右开；周从周一开始。新客按本店历史首次完成订单判断；复购率=本周期至少完成两单的客户数/本周期成交客户数。商品排名保留成交快照名称，名称取统计期最后一笔成交快照，销售额不含订单级优惠分摊。\n\n创建订单、库存调整、退款、导入支持可选 Idempotency-Key；相同路径、相同键、相同请求重放首次结果，不同请求返回 409。幂等记录无自动过期。每单最多一条评价，评分1-5，差评<=2；软删除后仍保留该订单评价名额。商品/客户/评价软删除，订单保留快照。客户邮箱/手机号在本店唯一，留空以 null 保存；软删除后仍占用唯一值。\n\nCSV 导入字段：products 为 external_id,title,description,price,stock；customers 为 external_id,name,email,phone,address；orders 为 external_id,customer_id,status,completed_at,items_json。external_id 在本店资源内唯一，相同内容再次导入跳过并计成功，不同内容计失败；失败行单独回滚。历史订单仅支持 completed，items_json 为 [{\"product_id\":12,\"product_title\":\"历史名称\",\"quantity\":2,\"unit_price\":1800}]，必须引用本店已有商品和客户，不扣当前库存。错误 line 按 CSV 记录序号计数，表头为1。最多5MiB和10000条。导出 filters 为字符串字典，复用列表筛选与排序、不接受分页，最多10000条和50MiB；订单导出的 pending 等未完成记录不能作为历史 completed 订单直接导入。导入/导出任务存数据库并由单实例进程后台处理，重启后继续；本阶段按单个后端实例运行。\n\nPOST 返回201，导入/导出创建返回202和Location；DELETE返回204。错误统一包含code/message/request_id，X-Request-ID响应头可追踪请求。X-BizPilot-Mode=fixed-test-identity 标识当前测试模式。统计为第一版应用内聚合，适合小规模测试数据。已知成本/利润/渠道指标暂无数据模型，不提供虚构数值。\n\n服装规格：商品支持has_variants/skus，订单及库存调整按sku_id定位，取消/全额退款回补原SKU。历史商品保持未分规格。商品CSV可选has_variants/skus_json；多规格导入以skus_json汇总库存，stock列只作汇总展示。订单items_json保留sku_id/color/size；历史订单导入不扣库存。库存导出增加sku_id/sku_stock_after。\n\n采购入库：草稿→登记已下单→整单到货入库，草稿/已下单可取消。人工录入供应商、计划到货、SKU数量和进价；不调用供应商或支付，不改变店主声明现金。整单入库与各SKU、款式汇总、流水、采购状态共享事务；同一入库幂等键重放，不同键重复入库409。每单最多一条入库记录。本步不支持部分收货、修改采购行或采购退货；旧库存成本和销售毛利不作推算。\n\n机会经营闭环：调查计划与经营证据工具沿用单Agent运行，结构化方案支持采购验证、推广现货、继续观察；所有新增支出和预算需店主确认。采纳不执行外部操作，登记行动仅记录店主事实。已执行方案到期由后台自动保存一次同期成交复盘，手动可保存阶段观察。反馈不证明推广因果效果，未知成本保持null，曝光与转化率尚未接入。"
   },
   "servers": [
     {
@@ -8616,6 +8616,29 @@
               "minimum": 1,
               "maximum": 100
             }
+          },
+          {
+            "name": "scope_type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "global",
+                "opportunity"
+              ],
+              "default": "global"
+            }
+          },
+          {
+            "name": "scope_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0
+            }
           }
         ],
         "responses": {
@@ -10900,6 +10923,371 @@
           }
         }
       }
+    },
+    "/api/v1/shops/{shop_id}/opportunities/{opportunity_id}/simulation-proposal": {
+      "get": {
+        "operationId": "simulation_proposal",
+        "summary": "Prepare a sourced opportunity validation proposal",
+        "parameters": [
+          {
+            "name": "shop_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "opportunity_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Envelope"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/SimulationProposal"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid assumption"
+          },
+          "404": {
+            "description": "Resource not found in this shop"
+          },
+          "409": {
+            "description": "Stale proposal, missing budget or active validation"
+          }
+        }
+      }
+    },
+    "/api/v1/shops/{shop_id}/opportunities/{opportunity_id}/simulation-preview": {
+      "post": {
+        "operationId": "simulation_preview",
+        "summary": "Recalculate a read-only proposal with explicit assumptions",
+        "parameters": [
+          {
+            "name": "shop_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "opportunity_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Envelope"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/SimulationProposal"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid assumption"
+          },
+          "404": {
+            "description": "Resource not found in this shop"
+          },
+          "409": {
+            "description": "Stale proposal, missing budget or active validation"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SimulationAdjustment"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/shops/{shop_id}/opportunities/{opportunity_id}/simulation-start": {
+      "post": {
+        "operationId": "simulation_start",
+        "summary": "Approve the exact reviewed proposal and atomically start simulation or observation",
+        "parameters": [
+          {
+            "name": "shop_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "opportunity_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "schema": {
+              "type": "string",
+              "maxLength": 128
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Envelope"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/SimulationStarted"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid assumption"
+          },
+          "404": {
+            "description": "Resource not found in this shop"
+          },
+          "409": {
+            "description": "Stale proposal, missing budget or active validation"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SimulationStart"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/shops/{shop_id}/conversations/resolve": {
+      "get": {
+        "operationId": "resolveConversation",
+        "summary": "只读查找当前经营问题的会话；不存在时返回null且不创建记录",
+        "parameters": [
+          {
+            "name": "shop_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "scope_type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "global",
+                "opportunity"
+              ],
+              "default": "global"
+            }
+          },
+          {
+            "name": "scope_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "会话或null",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/Conversation"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "scope": {
+                          "$ref": "#/components/schemas/ConversationScope"
+                        },
+                        "created": {
+                          "type": "boolean",
+                          "const": false
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "会话范围无效"
+          },
+          "404": {
+            "description": "店铺或机会不存在"
+          }
+        }
+      }
+    },
+    "/api/v1/shops/{shop_id}/analytics/customer-profile": {
+      "get": {
+        "operationId": "customerProfile",
+        "summary": "本店全部客户画像分布",
+        "parameters": [
+          {
+            "name": "shop_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Envelope"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/CustomerProfileSummary"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "参数错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "当前测试账号/店铺范围内不存在",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "库存、状态、幂等或唯一值冲突",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "内部错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -11065,6 +11453,39 @@
           },
           "address": {
             "type": "string"
+          },
+          "age": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 120,
+            "description": "客户提供的年龄；未填写为 null，不作推断"
+          },
+          "gender": {
+            "type": "string",
+            "enum": [
+              "",
+              "female",
+              "male",
+              "other"
+            ],
+            "description": "客户提供的性别；空字符串为未知"
+          },
+          "identity": {
+            "type": "string",
+            "maxLength": 40,
+            "description": "客户填写的身份，如学生、上班族；留空为未知"
+          },
+          "preference_tags": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 30
+            },
+            "maxItems": 12,
+            "description": "客户资料中记录的偏好标签；去除首尾空格、空项与重复项"
           }
         },
         "required": [
@@ -11093,6 +11514,39 @@
           },
           "address": {
             "type": "string"
+          },
+          "age": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 120,
+            "description": "客户提供的年龄；未填写为 null，不作推断"
+          },
+          "gender": {
+            "type": "string",
+            "enum": [
+              "",
+              "female",
+              "male",
+              "other"
+            ],
+            "description": "客户提供的性别；空字符串为未知"
+          },
+          "identity": {
+            "type": "string",
+            "maxLength": 40,
+            "description": "客户填写的身份，如学生、上班族；留空为未知"
+          },
+          "preference_tags": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 30
+            },
+            "maxItems": 12,
+            "description": "客户资料中记录的偏好标签；去除首尾空格、空项与重复项"
           }
         },
         "required": [],
@@ -11146,8 +11600,7 @@
             "enum": [
               "pending",
               "waiting_payment",
-              "processing",
-              "completed"
+              "processing"
             ],
             "default": "pending"
           }
@@ -11173,7 +11626,7 @@
               "canceled",
               "failed"
             ],
-            "description": "pending/waiting_payment -> processing/completed/canceled/failed；processing -> shipped/delivered/completed/canceled/failed；shipped -> delivered/completed；delivered -> completed；同状态重复提交不产生库存变化。退款通过 refunds 登记。"
+            "description": "pending/waiting_payment -> processing（登记已付款）/canceled/failed；pending 还可转 waiting_payment；processing -> shipped/canceled/failed；shipped -> delivered（已送到）；delivered -> completed（用户确认收货）。不得跳过付款、发货、送到直接完成。同状态重复提交不产生库存变化或改写完成时间。退款通过 refunds 登记。"
           }
         },
         "required": [
@@ -11648,6 +12101,42 @@
           },
           "address": {
             "type": "string"
+          },
+          "age": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 120,
+            "description": "客户提供的年龄；未填写为 null，不作推断"
+          },
+          "gender": {
+            "type": "string",
+            "enum": [
+              "",
+              "female",
+              "male",
+              "other"
+            ],
+            "description": "客户提供的性别；空字符串为未知"
+          },
+          "identity": {
+            "type": "string",
+            "maxLength": 40,
+            "description": "客户填写的身份，如学生、上班族；留空为未知"
+          },
+          "preference_tags": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string",
+              "maxLength": 30
+            },
+            "maxItems": 12,
+            "description": "客户资料中记录的偏好标签；去除首尾空格、空项与重复项"
           }
         },
         "required": [],
@@ -14818,6 +15307,14 @@
             "items": {
               "$ref": "#/components/schemas/RadarHotspotDetail"
             }
+          },
+          "action_plans": {
+            "type": "array",
+            "maxItems": 10,
+            "items": {
+              "$ref": "#/components/schemas/DecisionRecord"
+            },
+            "description": "本店本机会最近10个行动方案，含最新状态"
           }
         },
         "required": [
@@ -15097,7 +15594,10 @@
             "$ref": "#/components/schemas/ChatContext"
           },
           "max_tokens": {
-            "type": "integer"
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 16384,
+            "description": "0 or omitted uses server output budget (8192 by default), with one bounded recovery up to 16384. An explicit positive value remains the per-call maximum even during recovery."
           },
           "temperature": {
             "anyOf": [
@@ -15292,6 +15792,70 @@
             "additionalProperties": {
               "type": "string"
             }
+          },
+          "page": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "entity": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PageEntity"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "simulation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PageSimulation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "selected_decision_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "selected_topic_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "selected_sku_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "related_opportunity_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -15333,6 +15897,11 @@
                 "type": "null"
               }
             ]
+          },
+          "spend": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "非采购行动实际新增支出，整数分；必须显式填写，零支出填0"
           }
         },
         "required": [
@@ -15374,6 +15943,27 @@
           "updated_at": {
             "type": "string",
             "format": "date-time"
+          },
+          "owner_id": {
+            "type": "integer"
+          },
+          "scope_type": {
+            "type": "string",
+            "enum": [
+              "legacy",
+              "global",
+              "opportunity"
+            ]
+          },
+          "scope_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -15583,7 +16173,15 @@
             "format": "date-time"
           },
           "actual_outcome": {},
-          "evaluation": {}
+          "evaluation": {},
+          "source": {
+            "type": "string",
+            "enum": [
+              "owner",
+              "scheduled"
+            ],
+            "description": "店主评估或到期自动复盘；旧记录可能为空"
+          }
         },
         "required": [
           "id",
@@ -16002,6 +16600,47 @@
           "updated_at": {
             "type": "string",
             "format": "date-time"
+          },
+          "action_kind": {
+            "type": "string",
+            "enum": [
+              "restock",
+              "promote_existing",
+              "observe"
+            ],
+            "description": "缺省为采购验证；推广现货与观察不包含采购参数"
+          },
+          "hypothesis": {
+            "type": "string",
+            "maxLength": 1000
+          },
+          "steps": {
+            "type": "array",
+            "maxItems": 10,
+            "items": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          "stop_conditions": {
+            "type": "array",
+            "maxItems": 10,
+            "items": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          "planned_spend": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "推广或观察的预计新增支出，整数分；null未知，0明确零支出"
           }
         },
         "required": [
@@ -16041,6 +16680,23 @@
         "properties": {
           "title": {
             "type": "string"
+          },
+          "scope_type": {
+            "type": "string",
+            "enum": [
+              "global",
+              "opportunity"
+            ]
+          },
+          "scope_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [],
@@ -16122,6 +16778,47 @@
                 "type": "null"
               }
             ]
+          },
+          "action_kind": {
+            "type": "string",
+            "enum": [
+              "restock",
+              "promote_existing",
+              "observe"
+            ],
+            "description": "缺省为采购验证；推广现货与观察不包含采购参数"
+          },
+          "hypothesis": {
+            "type": "string",
+            "maxLength": 1000
+          },
+          "steps": {
+            "type": "array",
+            "maxItems": 10,
+            "items": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          "stop_conditions": {
+            "type": "array",
+            "maxItems": 10,
+            "items": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          "planned_spend": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "推广或观察的预计新增支出，整数分；null未知，0明确零支出"
           }
         },
         "required": [
@@ -16250,6 +16947,47 @@
                 "type": "null"
               }
             ]
+          },
+          "action_kind": {
+            "type": "string",
+            "enum": [
+              "restock",
+              "promote_existing",
+              "observe"
+            ],
+            "description": "缺省为采购验证；推广现货与观察不包含采购参数"
+          },
+          "hypothesis": {
+            "type": "string",
+            "maxLength": 1000
+          },
+          "steps": {
+            "type": "array",
+            "maxItems": 10,
+            "items": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          "stop_conditions": {
+            "type": "array",
+            "maxItems": 10,
+            "items": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          "planned_spend": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "推广或观察的预计新增支出，整数分；null未知，0明确零支出"
           }
         },
         "required": [
@@ -16458,6 +17196,47 @@
             "items": {
               "$ref": "#/components/schemas/DecisionRevision"
             }
+          },
+          "action_kind": {
+            "type": "string",
+            "enum": [
+              "restock",
+              "promote_existing",
+              "observe"
+            ],
+            "description": "缺省为采购验证；推广现货与观察不包含采购参数"
+          },
+          "hypothesis": {
+            "type": "string",
+            "maxLength": 1000
+          },
+          "steps": {
+            "type": "array",
+            "maxItems": 10,
+            "items": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          "stop_conditions": {
+            "type": "array",
+            "maxItems": 10,
+            "items": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          "planned_spend": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "推广或观察的预计新增支出，整数分；null未知，0明确零支出"
           }
         },
         "required": [
@@ -16521,6 +17300,14 @@
           "created_at": {
             "type": "string",
             "format": "date-time"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "owner",
+              "scheduled"
+            ],
+            "description": "店主评估或到期自动复盘；旧记录可能为空"
           }
         },
         "required": [
@@ -17722,6 +18509,484 @@
             "type": "string"
           }
         }
+      },
+      "SimulationAdjustment": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "product_id": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "sku_id": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "quantity": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "unit_cost": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "sale_price": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "budget_max": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "target_units": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "observation_days": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "assumed_sell_bps": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "strategy": {
+            "type": "string",
+            "enum": [
+              "purchase_simulation",
+              "observe_existing"
+            ]
+          }
+        },
+        "description": "Optional explicit owner assumptions; omitted values are prepared from current business data. Money in cents."
+      },
+      "SimulationStart": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "adjustments",
+          "proposal_hash"
+        ],
+        "properties": {
+          "adjustments": {
+            "$ref": "#/components/schemas/SimulationAdjustment"
+          },
+          "proposal_hash": {
+            "type": "string"
+          }
+        }
+      },
+      "SimulationProposal": {
+        "type": "object",
+        "properties": {
+          "hash": {
+            "type": "string"
+          },
+          "strategy": {
+            "type": "string",
+            "enum": [
+              "purchase_simulation",
+              "observe_existing"
+            ]
+          },
+          "summary": {
+            "type": "string"
+          },
+          "product_title": {
+            "type": "string"
+          },
+          "params": {
+            "type": "object",
+            "description": "Prepared BusinessTaskInput; absent costs, prices and budget remain null."
+          },
+          "sources": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "missing_fields": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "can_start": {
+            "type": "boolean"
+          },
+          "scenarios": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BusinessScenario"
+            }
+          },
+          "budget_gate": {
+            "$ref": "#/components/schemas/BudgetGate"
+          },
+          "risks": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "validation_rules": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "references": {
+            "type": "object",
+            "description": "Historical/current references retained when a zero-spend observation omits purchase assumptions.",
+            "properties": {
+              "unit_cost": {
+                "type": "integer",
+                "nullable": true
+              },
+              "sale_price": {
+                "type": "integer",
+                "nullable": true
+              },
+              "budget_max": {
+                "type": "integer",
+                "nullable": true
+              }
+            }
+          },
+          "stock": {
+            "type": "integer"
+          },
+          "pending_units": {
+            "type": "integer"
+          },
+          "current_units": {
+            "type": "integer"
+          },
+          "previous_units": {
+            "type": "integer"
+          },
+          "unassigned_sku_units": {
+            "type": "integer"
+          },
+          "skus": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "integer"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "stock": {
+                  "type": "integer"
+                },
+                "sales_units": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        }
+      },
+      "SimulationStarted": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "status"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "task",
+              "decision"
+            ]
+          },
+          "status": {
+            "type": "string"
+          }
+        }
+      },
+      "ConversationScope": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "scope_type",
+          "scope_id"
+        ],
+        "properties": {
+          "scope_type": {
+            "type": "string",
+            "enum": [
+              "global",
+              "opportunity"
+            ]
+          },
+          "scope_id": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "PageEntity": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "type",
+          "id"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "product",
+              "opportunity",
+              "decision",
+              "task",
+              "topic"
+            ]
+          },
+          "id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 200
+          }
+        }
+      },
+      "PageSimulation": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "prepared",
+              "editing"
+            ]
+          },
+          "strategy": {
+            "type": "string",
+            "enum": [
+              "purchase_simulation",
+              "observe_existing"
+            ]
+          },
+          "proposal_hash": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "product_id": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "sku_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "quantity": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "unit_cost": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sale_price": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "budget_max": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "target_units": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "observation_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "assumed_sell_bps": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "CustomerProfileSummary": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "age_known": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "gender_known": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "identity_known": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "preferences_known": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "complete": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "age": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "label": {
+                  "type": "string"
+                },
+                "count": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "label",
+                "count"
+              ]
+            }
+          },
+          "gender": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "label": {
+                  "type": "string"
+                },
+                "count": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "label",
+                "count"
+              ]
+            }
+          },
+          "identity": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "label": {
+                  "type": "string"
+                },
+                "count": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "label",
+                "count"
+              ]
+            }
+          },
+          "preferences": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "label": {
+                  "type": "string"
+                },
+                "count": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "label",
+                "count"
+              ]
+            }
+          }
+        },
+        "required": [
+          "total",
+          "age_known",
+          "gender_known",
+          "identity_known",
+          "preferences_known",
+          "complete",
+          "age",
+          "gender",
+          "identity",
+          "preferences"
+        ],
+        "description": "本店未删除的全部客户；人口分布包含未知，偏好按每位客户的标签去重，一人可有多项。各项占比均用 total 为分母。"
       }
     }
   }

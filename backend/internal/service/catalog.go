@@ -144,7 +144,12 @@ func insertCustomer(tx *repo.Repository, shop uint, in customerInput) (*types.Cu
 	if strings.TrimSpace(in.Name) == "" {
 		return nil, bad("name 必填")
 	}
-	v := types.Customer{ShopID: shop, Name: strings.TrimSpace(in.Name), Email: cleanOptional(in.Email), Phone: cleanOptional(in.Phone), Address: in.Address}
+	profile := types.Customer{Age: in.Age, Gender: in.Gender, Identity: in.Identity, PreferenceTags: in.PreferenceTags}
+	if err := normalizeCustomerProfile(&profile); err != nil {
+		return nil, err
+	}
+	v := profile
+	v.ShopID, v.Name, v.Email, v.Phone, v.Address = shop, strings.TrimSpace(in.Name), cleanOptional(in.Email), cleanOptional(in.Phone), in.Address
 	return &v, tx.CreateCustomer(&v)
 }
 func (s *Service) CreateCustomer(ctx context.Context, shop uint, in types.CustomerInput, m types.Mutation) (types.MutationResult, error) {
@@ -171,6 +176,34 @@ func (s *Service) PatchCustomer(ctx context.Context, shop, id uint, in types.Cus
 	updates := map[string]any{}
 	for key, raw := range in {
 		switch key {
+		case "age", "gender", "identity", "preference_tags":
+			switch key {
+			case "age":
+				e = json.Unmarshal(raw, &v.Age)
+			case "gender":
+				e = json.Unmarshal(raw, &v.Gender)
+			case "identity":
+				e = json.Unmarshal(raw, &v.Identity)
+			case "preference_tags":
+				e = json.Unmarshal(raw, &v.PreferenceTags)
+			}
+			if e != nil {
+				return types.MutationResult{}, bad(key + " 格式无效")
+			}
+			if e = normalizeCustomerProfile(&v); e != nil {
+				return types.MutationResult{}, e
+			}
+			switch key {
+			case "age":
+				updates[key] = v.Age
+			case "gender":
+				updates[key] = v.Gender
+			case "identity":
+				updates[key] = v.Identity
+			case "preference_tags":
+				encoded, _ := json.Marshal(v.PreferenceTags)
+				updates[key] = string(encoded)
+			}
 		case "name", "address":
 			var value string
 			if e = json.Unmarshal(raw, &value); e != nil || string(raw) == "null" {

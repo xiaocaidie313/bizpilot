@@ -135,6 +135,7 @@ func (h *Handler) Register(router *gin.Engine) {
 	s.GET("/analytics/sales-trend", h.SalesTrend)
 	s.GET("/analytics/product-rankings", h.ProductRankings)
 	s.GET("/analytics/customer-summary", h.CustomerSummary)
+	s.GET("/analytics/customer-profile", h.CustomerProfile)
 	s.GET("/analytics/customer-rankings", h.CustomerRankings)
 	s.GET("/analytics/inventory-summary", h.InventorySummary)
 	s.GET("/analytics/review-summary", h.ReviewSummary)
