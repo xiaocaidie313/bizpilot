@@ -2,11 +2,13 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 
 export const CHAT_MIN_WIDTH = 320 //聊天窗口最小宽度
-export const CHAT_DEFAULT_WIDTH = 380 //聊天窗口默认宽度
+export const CHAT_DEFAULT_WIDTH = 480 //聊天窗口默认宽度
 export const CONTENT_MIN_WIDTH = 420 //中间内容最小宽度
 
 interface WorkspaceState {
   sidebarCollapsed: boolean //侧边栏是否折叠
+  chatExpanded: boolean
+  setChatExpanded: (expanded: boolean) => void
   chatOpen: boolean //聊天窗口是否打开
   chatWidth: number //聊天窗口宽度
   chatDraft: string //聊天窗口草稿
@@ -23,14 +25,16 @@ export const useWorkspaceStore = create<WorkspaceState>()(
       sidebarCollapsed: false,
       // Every fresh visit starts with chat closed; only layout preferences persist.
       chatOpen: false,
+      chatExpanded: false,
+      setChatExpanded: (chatExpanded) => set({ chatExpanded }),
       chatWidth: CHAT_DEFAULT_WIDTH,
       chatDraft: '',
       toggleSidebar: () => set((state) => ({ sidebarCollapsed: !state.sidebarCollapsed })),
-      setChatOpen: (chatOpen) => set({ chatOpen }),
+      setChatOpen: (chatOpen) => set(state => ({ chatOpen, chatExpanded: chatOpen && state.chatExpanded })),
       setChatWidth: (width) => set({ chatWidth: Math.max(CHAT_MIN_WIDTH, Math.round(width)) }),
       setChatDraft: (chatDraft) => set({ chatDraft }),
       resetLayout: () =>
-        set({ sidebarCollapsed: false, chatWidth: CHAT_DEFAULT_WIDTH, chatOpen: false }),
+        set({ sidebarCollapsed: false, chatWidth: CHAT_DEFAULT_WIDTH, chatOpen: false, chatExpanded: false }),
     }),
     {
       name: 'bizpilot-layout-v1',

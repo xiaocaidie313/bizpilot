@@ -1,8 +1,10 @@
-import { useLayoutEffect, useRef } from 'react'
-import { LoaderCircle, RotateCcw } from 'lucide-react'
+import { StatusBadge } from '@/components/business/status-badge'
+import { useLayoutEffect, useRef, useState } from 'react'
+import { Check, Copy, RotateCcw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import type { ChatMessage } from './types'
 import { ToolEvidence } from './tool-evidence'
+import { hasToolProtocol, toolProtocolNotice } from './tool-protocol'
 import { MarkdownMessage } from './markdown-message'
 
 export function ChatMessages({
@@ -45,6 +47,7 @@ export function ChatMessages({
       }}
     >
       {messages.map((message, index) => {
+        const displayContent = message.role === 'assistant' && hasToolProtocol(message.content) ? toolProtocolNotice : message.content
         const pending = message.status === 'connecting' || message.status === 'streaming'
         const retryable =
           !busy && index === messages.length - 1 && ['stopped', 'error'].includes(message.status)
@@ -59,37 +62,38 @@ export function ChatMessages({
               <span>{message.contextLabel}</span>
             </div>
             {!!message.tools?.length && <ToolEvidence tools={message.tools} />}
-            {message.audit && <details className="chat-run-audit"><summary>运行记录 #{message.runId}</summary><p>模型 {message.audit.model} · 请求 {message.audit.modelRequests} 次 · 工具 {message.audit.toolExecutions} 次</p><p>供应商报告输入 / 输出 token：{message.audit.promptTokens ?? '未提供'} / {message.audit.completionTokens ?? '未提供'}</p></details>}
+            <div className={message.role === 'assistant' ? 'chat-answer-bubble' : 'chat-question-bubble'}>
             {message.content &&
               (message.role === 'assistant' ? (
-                <MarkdownMessage content={message.content} />
+                <MarkdownMessage content={displayContent} />
               ) : (
                 <div className="chat-message-content">{message.content}</div>
               ))}
             {pending && (
               <div className="chat-message-progress">
-                <LoaderCircle size={13} className="chat-spinner" />
-                <span>
-                  {message.progress ||
+                <StatusBadge domain="chat" status={message.status} size="compact" label={
+                  message.progress ||
                     (message.status === 'connecting'
                       ? '正在连接…'
                       : message.content
                         ? '正在生成…'
-                        : '正在思考…')}
-                </span>
+                        : '正在思考…')} />
               </div>
             )}
             {message.status === 'stopped' && (
               <p className="chat-message-note">
-                已停止生成{message.content ? '，已保留收到的内容。' : '。'}
+                <StatusBadge domain="chat" status="stopped" size="compact" />{message.content ? ' 已保留收到的内容。' : '。'}
               </p>
             )}
             {message.error && (
               <div className="chat-message-error" role="alert">
-                <p>{message.error.message}</p>
+                <StatusBadge domain="chat" status="error" label="生成失败" size="compact" /><p>{message.error.message}</p>
                 {message.error.requestId && <span>请求编号：{message.error.requestId}</span>}
               </div>
             )}
+            </div>
+            {message.role === 'assistant' && !pending && message.content && <MessageCopy content={displayContent} />}
+            {message.audit && <details className="chat-run-audit"><summary>查看运行记录 #{message.runId}</summary><p>模型 {message.audit.model} · 请求 {message.audit.modelRequests} 次 · 工具 {message.audit.toolExecutions} 次</p><p>供应商报告输入 / 输出 token：{message.audit.promptTokens ?? '未提供'} / {message.audit.completionTokens ?? '未提供'}</p></details>}
             {retryable && (
               <Button className="chat-retry" variant="ghost" size="sm" onClick={onRetry}>
                 <RotateCcw size={13} />
@@ -101,4 +105,12 @@ export function ChatMessages({
       })}
     </div>
   )
+}
+
+function MessageCopy({ content }: { content: string }) {
+  const [state, setState] = useState<'ready' | 'copied' | 'failed'>('ready')
+  return <div className="chat-message-actions"><Button variant="ghost" size="icon" aria-label={state === 'copied' ? '已复制回复' : '复制回复'} title="复制回复" onClick={async () => {
+    try { await navigator.clipboard.writeText(content); setState('copied') }
+    catch { setState('failed') }
+  }}>{state === 'copied' ? <Check size={14} /> : <Copy size={14} />}</Button><span role="status">{state === 'copied' ? <StatusBadge status="saved" label="已复制" size="compact" /> : state === 'failed' ? <StatusBadge status="failed" label="复制失败，可选中文字复制" size="compact" /> : null}</span></div>
 }

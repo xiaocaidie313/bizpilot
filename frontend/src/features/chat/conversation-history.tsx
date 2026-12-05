@@ -5,12 +5,13 @@ import { rememberConversation, useChatStore } from '@/stores/chat-store'
 import { useConnectionStore } from '@/stores/connection-store'
 import { Button } from '@/components/ui/button'
 import { ErrorNotice } from '@/components/business/common'
+import type { ConversationScope } from './types'
 import { stopChat } from './chat-controller'
 
-export function ConversationHistory({ scope, selected, onSelect }: { scope: string; selected?: number; onSelect: (id: number) => void }) {
+export function ConversationHistory({ scope, selected, onSelect }: { scope: string; businessScope:ConversationScope; selected?: number; onSelect: (id: number) => void }) {
   const shop = useConnectionStore(s => s.shopId); const revision = useChatStore(s => s.historyRevision)
   const [page, setPage] = useState(1); const [pending, setPending] = useState(false); const [error, setError] = useState<unknown>(); const [summary,setSummary] = useState<unknown>()
-  const list = useApiResource(useCallback(signal => conversationApi.list(shop, page, signal), [shop, page]))
+  const list = useApiResource(useCallback(signal => conversationApi.list(shop, page, signal, true), [shop, page]))
   const reload = list.reload
   useEffect(() => { reload() }, [revision, reload])
   const remove = async () => {

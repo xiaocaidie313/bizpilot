@@ -1,3 +1,4 @@
+import { StatusBadge } from '@/components/business/status-badge'
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { Button } from '@/components/ui/button'
@@ -82,7 +83,7 @@ export function ChatSettings() {
         </p>
         <ErrorNotice error={error} />
         {saved && (
-          <p className="success-notice" role="status">
+          <p className="success-notice" role="status"><StatusBadge status="saved" label="已保存" size="compact" />
             聊天配置已保存。
           </p>
         )}

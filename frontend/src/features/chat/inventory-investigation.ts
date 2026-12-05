@@ -1,3 +1,4 @@
+import { chatScopeKey, GLOBAL_SCOPE } from './page-context'
 import type { InventorySignal } from '@/api/types'
 import { useChatSettingsStore } from '@/stores/chat-settings-store'
 import { EMPTY_CHAT, useChatStore } from '@/stores/chat-store'
@@ -8,7 +9,7 @@ import { useWorkspaceStore } from '@/stores/workspace-store'
 export function prepareInventoryInvestigation(signal: InventorySignal) {
   const { apiBase, shopId } = useConnectionStore.getState()
   const { endpoint } = useChatSettingsStore.getState()
-  const scope = JSON.stringify([apiBase, shopId, endpoint])
+  const scope = chatScopeKey(apiBase, shopId, endpoint, GLOBAL_SCOPE)
   const current = useChatStore.getState().sessions[scope] ?? EMPTY_CHAT
   if (current.draft.trim()) {
     throw new Error('助手中已有未发送草稿，请先处理草稿，再选择库存调查。')

@@ -2,7 +2,7 @@ import { streamChat } from '@/api/chat-stream'
 import { conversationApi, restoreChatMessages } from '@/api/conversations'
 import { EMPTY_CHAT, rememberConversation, useChatStore } from '@/stores/chat-store'
 import { ChatStreamError } from './types'
-import type { ChatContext, ChatRequest, ChatSession, ChatMessageStatus } from './types'
+import type { ChatContext, ChatRequest, ChatSession, ChatMessageStatus, ConversationScope } from './types'
 
 interface RunningRequest { controller: AbortController; messageId: string; url: string }
 const running = new Map<string, RunningRequest>()
@@ -17,13 +17,32 @@ export async function loadConversation(scope: string, shop: number, id: number, 
     const result = await conversationApi.history(shop, id, older ? current.oldestSeq : undefined)
     if (loading.get(scope) !== token || running.has(scope) || session(scope).conversationId !== id) return
     const restored = restoreChatMessages(result.data, result.meta.runs)
-    update(scope, v => ({ ...v, conversationId: id, historyLoading: false, historyError: undefined, activeMessageId: undefined, activeRunId: result.meta.conversation.active_run_id ?? undefined, messages: older ? [...new Map([...restored, ...v.messages].map(m => [m.id, m])).values()].sort((a,b)=>(a.seq??0)-(b.seq??0)) : restored, hasMore: result.meta.has_more, oldestSeq: result.meta.oldest_seq }))
+    update(scope, v => ({ ...v, conversationId: id, historyLoading: false, historyError: undefined, activeMessageId: undefined, activeRunId: result.meta.conversation.active_run_id ?? undefined, conversationMeta: {scope_type:result.meta.conversation.scope_type??'legacy',scope_id:result.meta.conversation.scope_id??null}, scopeResolved:true, messages: older ? [...new Map([...restored, ...v.messages].map(m => [m.id, m])).values()].sort((a,b)=>(a.seq??0)-(b.seq??0)) : restored, hasMore: result.meta.has_more, oldestSeq: result.meta.oldest_seq }))
     rememberConversation(scope, id)
   } catch (error) {
     if (loading.get(scope) !== token) return
     update(scope, v => ({ ...v, historyLoading: false, historyError: error instanceof Error ? error.message : '会话读取失败' }))
   }
 }
+const resolving = new Map<string,Promise<void>>()
+export function loadScopedConversation(scope:string,shop:number,businessScope:ConversationScope,force=false):Promise<void> {
+ if(running.has(scope) || (!force && session(scope).scopeResolved)) return Promise.resolve()
+ if(!force && resolving.has(scope)) return resolving.get(scope)!
+ const token=(loading.get(scope)??0)+1;loading.set(scope,token)
+ update(scope,v=>({...v,businessScope,historyLoading:true,historyError:undefined}))
+ const job=(async()=>{
+  try{
+   const c=await conversationApi.find(shop,businessScope)
+   if(loading.get(scope)!==token || running.has(scope))return
+   if(c){await loadConversation(scope,shop,c.id)}
+   else {rememberConversation(scope);update(scope,v=>({...v,businessScope,scopeResolved:true,historyLoading:false,conversationId:undefined,conversationMeta:undefined,messages:[],hasMore:false,oldestSeq:undefined}))}
+  }catch(error){if(loading.get(scope)===token)update(scope,v=>({...v,scopeResolved:false,historyLoading:false,historyError:error instanceof Error?error.message:'会话读取失败'}))}
+ })()
+ resolving.set(scope,job)
+ void job.finally(()=>{if(resolving.get(scope)===job)resolving.delete(scope)})
+ return job
+}
+export function stopAllChats(){for(const [scope,value] of Object.entries(useChatStore.getState().sessions)){if(running.has(scope)||value.activeMessageId||value.activeRunId)stopChat(scope)}}
 function start(scope: string, request: ChatRequest, messageId: string) {
   const controller = new AbortController(); let content = ''
   const current = () => running.get(scope)?.controller === controller
@@ -60,21 +79,21 @@ export function stopChat(scope: string) {
   update(scope, v => ({ ...v, activeMessageId: undefined, activeRunId: undefined, messages: v.messages.map(m => m.status === 'streaming' || m.status === 'connecting' ? { ...m, status: 'stopped' as const, tools: m.tools?.map(t => t.status === 'running' ? { ...t, status: 'stopped' as const } : t) } : m) }))
 }
 function valueShop(scope: string) { try { return Number(JSON.parse(scope)[1]) } catch { return 0 } }
-export async function clearChat(scope: string) {
-  stopChat(scope); loading.set(scope, (loading.get(scope) ?? 0) + 1)
-  try { const c = await conversationApi.create(valueShop(scope)); rememberConversation(scope, c.id); useChatStore.getState().reset(scope); update(scope, () => ({ draft: '', messages: [], conversationId: c.id })); useChatStore.getState().refreshHistory() }
-  catch (error) { update(scope, v => ({ ...v, historyError: error instanceof Error ? error.message : '新建会话失败' })) }
+export async function clearChat(scope:string,businessScope:ConversationScope) {
+ stopChat(scope); loading.set(scope,(loading.get(scope)??0)+1)
+ update(scope,()=>({draft:'',messages:[],businessScope,scopeResolved:false}))
+ await loadScopedConversation(scope,valueShop(scope),businessScope,true)
 }
-export function sendChat(scope: string, config: Omit<ChatRequest, 'key' | 'payload'>, context: ChatContext, contextLabel: string) {
+export function sendChat(scope: string, config: Omit<ChatRequest, 'key' | 'payload'>, context: ChatContext, contextLabel: string, businessScope:ConversationScope) {
   const value = session(scope); const content = value.draft.trim()
-  if (!content || value.activeMessageId || value.activeRunId || value.historyLoading || running.has(scope)) return false
+  if (!value.scopeResolved || !content || value.activeMessageId || value.activeRunId || value.historyLoading || running.has(scope)) return false
   const messageId = crypto.randomUUID(); const key = crypto.randomUUID(); const investigation = value.draftInvestigation
   loading.set(scope, (loading.get(scope) ?? 0) + 1)
   update(scope, v => ({ ...v, draft: '', draftInvestigation: undefined, draftOpportunity: undefined, activeMessageId: messageId, historyError: undefined, messages: [...v.messages, { id: crypto.randomUUID(), role: 'user', content, status: 'complete', contextLabel }, { id: messageId, role: 'assistant', content: '', status: 'connecting', contextLabel }] }))
   void (async () => {
     try {
       let id = Number(value.conversationId)
-      if (!id) { const c = await conversationApi.create(context.shop_id); if (session(scope).activeMessageId !== messageId) return; id = c.id; rememberConversation(scope, id); update(scope, v => ({ ...v, conversationId: id })) }
+      if (!id) { const c = await conversationApi.ensure(context.shop_id,businessScope); if (session(scope).activeMessageId !== messageId) return; id = c.id; rememberConversation(scope, id); update(scope, v => ({ ...v, conversationId: id, businessScope, scopeResolved:true,conversationMeta:{scope_type:c.scope_type,scope_id:c.scope_id} })) }
       if (session(scope).activeMessageId !== messageId) return
       const request: ChatRequest = { ...config, url: config.url.replace('/conversations/0/chat', `/conversations/${id}/chat`), key, payload: { message: content, client_request_id: key, context: investigation ? { ...context, inventory_signal: investigation.context } : value.draftOpportunity ? { ...context, selected_opportunity_id: value.draftOpportunity.id } : context } }
       update(scope, v => ({ ...v, retryRequest: request })); start(scope, request, messageId)

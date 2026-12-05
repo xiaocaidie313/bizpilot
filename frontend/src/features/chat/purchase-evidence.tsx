@@ -1,6 +1,6 @@
+import { StatusBadge } from '@/components/business/status-badge'
 import { MerchandiseLabel } from '@/components/business/merchandise-image'
 import { dateTime, money, number } from '@/lib/format'
-import { purchaseStatusLabels } from '@/lib/purchases'
 import type { ToolExecution } from './types'
 
 function record(value: unknown): Record<string, unknown> {
@@ -10,9 +10,6 @@ function record(value: unknown): Record<string, unknown> {
 }
 function numeric(value: unknown) {
   return typeof value === 'number' && Number.isFinite(value) ? value : undefined
-}
-function statusLabel(value: unknown) {
-  return purchaseStatusLabels[value as keyof typeof purchaseStatusLabels] ?? '未知状态'
 }
 
 export function PurchaseEvidence({ execution }: { execution: ToolExecution }) {
@@ -30,7 +27,7 @@ export function PurchaseEvidence({ execution }: { execution: ToolExecution }) {
         <thead><tr><th>采购单 / 供应商</th><th>状态</th><th>整单金额</th></tr></thead>
         <tbody>{orders.map(order => <tr key={String(order.id)}>
           <td>#{String(order.id)}<small>{String(order.supplier ?? '')}</small></td>
-          <td>{statusLabel(order.status)}<small>{number(numeric(order.total_quantity))} 件</small></td>
+          <td><StatusBadge domain="purchase" status={String(order.status ?? 'unknown')} size="compact"/><small>{number(numeric(order.total_quantity))} 件</small></td>
           <td>{money(numeric(order.total_cost))}</td>
         </tr>)}</tbody>
       </table></div> : <p>当前条件下没有采购记录。</p>}
@@ -40,7 +37,7 @@ export function PurchaseEvidence({ execution }: { execution: ToolExecution }) {
       <dl className="chat-evidence-metrics">
         <div><dt>采购单</dt><dd>#{String(data.id ?? '')}</dd></div>
         <div><dt>供应商</dt><dd>{String(data.supplier ?? '未填写')}</dd></div>
-        <div><dt>当前登记状态</dt><dd>{statusLabel(data.status)}</dd></div>
+        <div><dt>当前登记状态</dt><dd><StatusBadge domain="purchase" status={String(data.status ?? 'unknown')} size="compact"/></dd></div>
         <div><dt>整单采购件数</dt><dd>{number(numeric(data.total_quantity))}</dd></div>
         <div><dt>整单采购金额</dt><dd>{money(numeric(data.total_cost))}</dd></div>
         <div><dt>预计到货计划</dt><dd>{typeof data.expected_at === 'string' ? dateTime(data.expected_at) : '未填写'}</dd></div>

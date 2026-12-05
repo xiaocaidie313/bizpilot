@@ -19,6 +19,8 @@ export function AppShell() {
   const pageTitle = module?.label ?? '页面未找到'
   const mainRef = useRef<HTMLElement>(null)
   const chatOpen = useWorkspaceStore((s) => s.chatOpen)
+  const expanded = useWorkspaceStore((s) => s.chatExpanded)
+  const setExpanded = useWorkspaceStore((s) => s.setChatExpanded)
   const chatWidth = useWorkspaceStore((s) => s.chatWidth)
   const setChatOpen = useWorkspaceStore((s) => s.setChatOpen)
   const [resizing, setResizing] = useState(false)
@@ -26,8 +28,9 @@ export function AppShell() {
   const startResizing = useCallback(() => setResizing(true), [])
   const stopResizing = useCallback(() => setResizing(false), [])
   const { ref, width } = useElementWidth<HTMLDivElement>()
-  const compact = width > 0 && width < CONTENT_MIN_WIDTH + CHAT_MIN_WIDTH
-  const maxChatWidth = Math.max(CHAT_MIN_WIDTH, width - CONTENT_MIN_WIDTH)
+  const compact = width > 0 && width < CONTENT_MIN_WIDTH + CHAT_MIN_WIDTH + 4
+  const maxChatWidth = Math.max(CHAT_MIN_WIDTH, width - CONTENT_MIN_WIDTH - 4)
+  const fullChat = compact || expanded
   const actualChatWidth = Math.min(chatWidth, maxChatWidth)
 
   useEffect(() => {
@@ -62,6 +65,8 @@ export function AppShell() {
       </a>
       <Sidebar />
       <div className="workspace-column">
+        <div ref={ref} className={cn('content-split', chatOpen && 'has-chat', fullChat && chatOpen && 'compact-chat-open')}>
+          <section className="business-workspace" hidden={fullChat && chatOpen}>
         <header className="workspace-header">
           <div className="breadcrumbs">
             <span>工作空间</span>
@@ -103,20 +108,21 @@ export function AppShell() {
             </button>
           </div>
         )}
-        <div ref={ref} className={cn('content-split', compact && chatOpen && 'compact-chat-open')}>
+
           <main
             ref={mainRef}
             id="main-content"
             className="main-content"
             tabIndex={-1}
-            hidden={compact && chatOpen}
+            hidden={fullChat && chatOpen}
             aria-label={pageTitle}
           >
             <Outlet key={shopId} />
           </main>
+          </section>
           <div
             className={cn('chat-slot', chatOpen && 'is-open')}
-            style={{ width: chatOpen ? (compact ? '100%' : actualChatWidth) : 0 }}
+            style={{ width: chatOpen ? (fullChat ? '100%' : actualChatWidth) : 0 }}
             inert={!chatOpen}
             aria-hidden={!chatOpen}
           >
@@ -125,6 +131,8 @@ export function AppShell() {
               width={actualChatWidth}
               maxWidth={maxChatWidth}
               compact={compact}
+              expanded={expanded}
+              onToggleExpanded={() => setExpanded(!expanded)}
               onResizeStart={startResizing}
               onResizeEnd={stopResizing}
             />

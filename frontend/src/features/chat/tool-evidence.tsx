@@ -1,5 +1,9 @@
+import { StatusBadge } from '@/components/business/status-badge'
+import { Link } from 'react-router'
+import type { SimulationProposal } from '@/api/simulation'
+import { InvestigationEvidence } from './investigation-evidence'
 import { MerchandiseLabel } from '@/components/business/merchandise-image'
-import { Check, CircleAlert, LoaderCircle, Search } from 'lucide-react'
+import { Search } from 'lucide-react'
 import { dateTime, money, number } from '@/lib/format'
 import type { ToolExecution } from './types'
 import { profileMoneyLabels, profileRiskLabels, profileTextLabels } from '@/lib/store-profile'
@@ -15,14 +19,12 @@ function object(value: unknown): Record<string, unknown> {
 }
 const numeric = (value: unknown) => typeof value === 'number' && Number.isFinite(value) ? value : undefined
 const labels: Record<string, string> = { stock_lte: '库存上限', keyword: '关键词', page: '页码', page_size: '每页数量', product_id: '商品编号', sku_id: 'SKU 编号', purchase_id: '采购单编号', status: '状态', task_id: '任务编号', opportunity_id: '机会编号', window_days: '窗口天数', start_at: '开始时间', end_at: '截止时间（不含）', limit: '排名数量' }
-const statuses = { running: '查询中', success: '已完成', error: '查询失败', stopped: '已停止' }
 
 export function ToolEvidence({ tools }: { tools: ToolExecution[] }) {
   return <div className="chat-tool-list" aria-label="查询依据">
     {tools.map((execution) => <details className="chat-tool" key={execution.id}>
       <summary>
-        {execution.status === 'running' ? <LoaderCircle size={13} className="chat-spinner" /> : execution.status === 'success' ? <Check size={13} /> : <CircleAlert size={13} />}
-        <strong>{execution.label}</strong><span>{statuses[execution.status]}</span>
+        <strong>{execution.label}</strong><StatusBadge domain="tool" status={execution.status} size="compact" />
       </summary>
       <div className="chat-tool-body">
         <dl className="chat-evidence-meta">
@@ -37,9 +39,16 @@ export function ToolEvidence({ tools }: { tools: ToolExecution[] }) {
 }
 
 function ToolResult({ execution }: { execution: ToolExecution }) {
+  if(['prepare_opportunity_simulation','preview_opportunity_simulation'].includes(execution.name)) {
+    const p=(execution.result as {data:SimulationProposal}).data
+    return <><strong>{p.product_title||'待关联商品'}</strong><p>{p.summary}</p><p>假设采购 {p.params.quantity} 件 · 观察 {p.params.observation_days} 天 · 目标成交 {p.params.target_units} 件</p>{p.scenarios.map(s=><p key={s.name}>{s.name}：售出 {s.sold_quantity} 件，资金净回流 {money(s.net_cash_recovery)}</p>)}<p>情景只读计算；金额和销量为假设，尚未启动验证。</p><Link className="text-link" to={`/radar?opportunity_id=${String(object(execution.arguments).opportunity_id)}`}>查看机会与验证方案 →</Link></>
+  }
+  if(execution.name==='get_radar_topic') { const t=object(object(execution.result).data);return <><strong>{String(t.name)}</strong><p>{String(t.source_name)} · {String(t.metric_name)} · 手工记录，来源未核验</p><Link className="text-link" to={`/radar?view=topics&topic_id=${String(t.id)}`}>查看主题与观测 →</Link></> }
+
   if (['get_inventory_cost', 'get_profit_analysis'].includes(execution.name)) return <CostEvidence execution={execution}/>
+  if (['plan_opportunity_investigation','get_opportunity_business_context','search_external_events','get_topic_trend'].includes(execution.name)) return <InvestigationEvidence execution={execution}/>
   if (['create_decision_draft','get_decision','get_decision_history'].includes(execution.name)) return <DecisionEvidence execution={execution}/>
-  if (['get_store_memories', 'propose_store_memory', 'get_conversation_history', 'get_sales_trend', 'compare_periods', 'get_return_analysis', 'get_profit_analysis'].includes(execution.name)) return <><p>{execution.name === 'propose_store_memory' ? '已保存待确认候选，请在店铺设置确认后生效。' : '以下为本轮查询快照，当前业务状态需重新查询。'}</p><pre className="chat-evidence-json">{JSON.stringify(execution.result, null, 2)}</pre></>
+  if (['get_store_memories', 'propose_store_memory', 'get_conversation_history', 'get_tool_evidence', 'get_sales_trend', 'compare_periods', 'get_return_analysis', 'get_profit_analysis'].includes(execution.name)) return <><p>{execution.name === 'propose_store_memory' ? '已保存待确认候选，请在店铺设置确认后生效。' : '以下为本轮查询快照，当前业务状态需重新查询。'}</p><pre className="chat-evidence-json">{JSON.stringify(execution.result, null, 2)}</pre></>
   if (execution.name === 'query_business_tasks' || execution.name === 'get_business_task') return <TaskEvidence execution={execution} />
   if (execution.name === 'query_opportunities' || execution.name === 'get_opportunity') return <RadarEvidence execution={execution} />
   if (execution.name === 'get_product_metrics') return <MetricEvidence execution={execution} />
