@@ -1,7 +1,8 @@
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { ChevronDown, Command, PanelLeftClose, PanelLeftOpen, Sparkles } from 'lucide-react'
 import { Link } from 'react-router'
 import { Button } from '@/components/ui/button'
-import { businessNavigation, getBusinessModule, workspaceNavigation } from '@/config/navigation'
+import { getBusinessModule, sidebarSections } from '@/config/navigation'
 import { useBusinessModule } from '@/hooks/use-business-module'
 import { useWorkspaceStore } from '@/stores/workspace-store'
 import { cn } from '@/lib/utils'
@@ -16,21 +17,51 @@ export function Sidebar() {
   const toggle = useWorkspaceStore((s) => s.toggleSidebar)
   const openChat = useWorkspaceStore((s) => s.setChatOpen)
 
-  const renderGroup = (items: typeof businessNavigation | typeof workspaceNavigation) =>
-    items.map((item) => (
-      <Link
+  const activeNavId = activeModule?.id === 'tasks' ? 'decisions' : activeModule?.id === 'reviews' ? 'customers' : activeModule?.id
+  const renderGroup = (items: (typeof sidebarSections)[number]['items']) =>
+    items.map(item => {
+      const children = 'children' in item ? item.children : undefined
+      const parentActive = children?.some(child => child.id === activeModule?.id)
+      if (children) return <Collapsible key={item.id} className="nav-parent-group">
+        <CollapsibleTrigger
+          className={cn('nav-item nav-parent-trigger', parentActive && 'is-parent-active')}
+          aria-label={item.label}
+          title={item.label}
+        >
+          <item.icon size={19} strokeWidth={1.7} />
+          <span className="sidebar-label">{item.label}</span>
+          <ChevronDown className="nav-parent-chevron sidebar-label" size={15} aria-hidden="true" />
+        </CollapsibleTrigger>
+        <CollapsibleContent className="nav-children-panel">
+          <div className="nav-children" role="group" aria-label={`${item.label}子页面`}>
+            {children.map(child => <Link
+              key={child.id}
+              to={child.path}
+              className={cn('nav-item nav-subitem', activeModule?.id === child.id && 'is-active')}
+              aria-current={activeModule?.id === child.id ? 'page' : undefined}
+              aria-label={child.label}
+              title={child.label}
+            >
+              <child.icon size={16} strokeWidth={1.7} />
+              <span className="sidebar-label">{child.label}</span>
+              {activeModule?.id === child.id && <span className="nav-active-dot sidebar-label" />}
+            </Link>)}
+          </div>
+        </CollapsibleContent>
+      </Collapsible>
+      return <Link
         key={item.id}
         to={item.path}
-        className={cn('nav-item', activeModule?.id === item.id && 'is-active')}
+        className={cn('nav-item', activeNavId === item.id && 'is-active')}
         aria-current={activeModule?.id === item.id ? 'page' : undefined}
         aria-label={item.label}
         title={item.label}
       >
         <item.icon size={19} strokeWidth={1.7} />
         <span className="sidebar-label">{item.label}</span>
-        {activeModule?.id === item.id && <span className="nav-active-dot sidebar-label" />}
+        {activeNavId === item.id && <span className="nav-active-dot sidebar-label" />}
       </Link>
-    ))
+    })
 
   return (
     <aside className={cn('sidebar', collapsed && 'is-collapsed')} aria-label="业务导航">
@@ -51,11 +82,10 @@ export function Sidebar() {
         <ChevronDown className="sidebar-label" size={15} />
       </Link>
       <nav className="sidebar-navigation">
-        <div className="nav-group-label sidebar-label">业务空间</div>
-        {renderGroup(businessNavigation)}
-        <div className="nav-divider" />
-        <div className="nav-group-label sidebar-label">工作区</div>
-        {renderGroup(workspaceNavigation)}
+        {sidebarSections.map(section => <section className="nav-section" key={section.id} aria-label={section.label}>
+          <div className="nav-group-label sidebar-label">{section.label}</div>
+          {renderGroup(section.items)}
+        </section>)}
       </nav>
       <div className="sidebar-bottom">
         {!collapsed && (

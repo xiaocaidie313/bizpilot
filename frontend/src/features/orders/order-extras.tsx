@@ -1,3 +1,4 @@
+import { StatusBadge } from '@/components/business/status-badge'
 import { formStrings } from '@/lib/business-helpers'
 import { useCallback, useState } from 'react'
 import type { FormEvent } from 'react'
@@ -135,7 +136,7 @@ export function OrderRefunds({ order }: { order: Order }) {
         restock: values.restock === 'on',
       }
       if (body.amount <= 0 || body.amount > order.total_price)
-        throw new Error('退款金额须大于零，且不能超过订单实付金额。')
+        throw new Error('退款金额须大于零，且不能超过订单剩余可退金额。')
       const result = await mutation.run(() => api.createRefund(shop, order.id, body, key.get(body)))
       if (result.ok) {
         key.reset()
@@ -157,7 +158,7 @@ export function OrderRefunds({ order }: { order: Order }) {
               columns={[
                 { key: 'id', label: '记录', render: (r) => `#${r.id}` },
                 { key: 'amount', label: '金额', render: (r) => money(r.amount) },
-                { key: 'status', label: '状态', render: (r) => r.status },
+                { key: 'status', label: '状态', render: (r) => <StatusBadge domain="refund" status={r.status} /> },
                 { key: 'reason', label: '原因', render: (r) => r.reason || '—' },
                 { key: 'time', label: '退款时间', render: (r) => dateTime(r.refunded_at) },
               ]}

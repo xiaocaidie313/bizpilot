@@ -1,3 +1,5 @@
+import { WarehouseSimulationPage } from '@/features/simulation/warehouse-page'
+import { SimulatedPurchasePage } from '@/features/simulated-purchase/simulated-purchase-page'
 import { Navigate, Route, Routes } from 'react-router'
 import { AppShell } from '@/components/layout/app-shell'
 import { getBusinessModule, navigation } from '@/config/navigation'
@@ -19,7 +21,13 @@ export function AppRoutes() {
     <Routes>
       <Route element={<AppShell />}>
         <Route index element={<Navigate to={getBusinessModule('overview').path} replace />} />
-        {navigation.map((module) => (
+        <Route path="/simulation">
+          <Route index element={<Navigate to="purchase" replace />} />
+          <Route path="purchase" element={<SimulatedPurchasePage />} />
+          <Route path="warehouse" element={<WarehouseSimulationPage />} />
+        </Route>
+        <Route path="/simulated-purchase" element={<Navigate to="/simulation/purchase" replace />} />
+        {navigation.filter(module => !module.path.startsWith('/simulation')).map((module) => (
           <Route
             key={module.id}
             path={module.path}
