@@ -3,10 +3,17 @@ package repo
 import (
 	"bizpilot/internal/types"
 	"gorm.io/gorm/clause"
+	"time"
 )
 
 func (r *Repository) CreateDecision(v *types.DecisionRecord) error {
 	return normalize(r.db.Omit("Shop").Create(v).Error)
+}
+
+func (r *Repository) DueDecisionReviews(now time.Time, limit int) ([]types.DecisionRecord, error) {
+	rows := []types.DecisionRecord{}
+	err := r.db.Where("status = ? AND evaluation_due_at <= ?", "executed", now).Order("evaluation_due_at asc, id asc").Limit(limit).Find(&rows).Error
+	return rows, normalize(err)
 }
 func (r *Repository) GetDecision(shop, id uint, lock bool) (types.DecisionRecord, error) {
 	q := r.db
@@ -64,4 +71,10 @@ func (r *Repository) FindDecisionSource(run uint, call string) (*types.DecisionR
 		return nil, nil
 	}
 	return &v[0], nil
+}
+
+func (r *Repository) OpportunityDecisions(shop, id uint) ([]types.DecisionRecord, error) {
+	rows := []types.DecisionRecord{}
+	err := r.db.Where("shop_id = ? AND opportunity_id = ?", shop, id).Order("id desc").Limit(10).Find(&rows).Error
+	return rows, normalize(err)
 }

@@ -6,6 +6,11 @@ import (
 )
 
 type DecisionProposal struct {
+	ActionKind     string   `json:"action_kind,omitempty"`
+	Hypothesis     string   `json:"hypothesis,omitempty"`
+	Steps          []string `gorm:"serializer:json;type:text" json:"steps,omitempty"`
+	StopConditions []string `gorm:"serializer:json;type:text" json:"stop_conditions,omitempty"`
+	PlannedSpend   *int64   `json:"planned_spend,omitempty"`
 	ProductID      uint     `json:"product_id"`
 	SKUID          *uint    `gorm:"column:sku_id" json:"sku_id"`
 	OpportunityID  *uint    `json:"opportunity_id"`
@@ -51,6 +56,7 @@ type DecisionRevision struct {
 	CreatedAt       time.Time `json:"created_at"`
 }
 type DecisionFeedback struct {
+	Source            string         `json:"source"`
 	ID                uint           `gorm:"primaryKey" json:"id"`
 	ShopID            uint           `gorm:"index" json:"shop_id"`
 	DecisionID        uint           `gorm:"index" json:"decision_id"`
@@ -63,6 +69,7 @@ type DecisionFeedback struct {
 }
 type DecisionInput struct{ DecisionProposal }
 type ActualDecisionAction struct {
+	Spend       *int64     `json:"spend,omitempty"`
 	Description string     `json:"description"`
 	Quantity    int        `json:"quantity"`
 	UnitCost    int64      `json:"unit_cost"`

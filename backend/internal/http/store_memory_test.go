@@ -25,7 +25,12 @@ func TestStoreMemoryConfirmationAndContext(t *testing.T) {
 			Messages []struct{ Role, Content string }
 		}
 		json.NewDecoder(r.Body).Decode(&in)
-		system := in.Messages[0].Content
+		system := ""
+		for _, message := range in.Messages {
+			if message.Role == "system" {
+				system += message.Content + "\n"
+			}
+		}
 		if expected != "" && !strings.Contains(system, expected) {
 			t.Error("confirmed memory missing")
 		}
@@ -105,7 +110,13 @@ func TestBudgetedSummaryKeepsWholeTurnsAndOriginalHistory(t *testing.T) {
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var in struct{ Messages []*schema.Message }
 		json.NewDecoder(r.Body).Decode(&in)
-		if !strings.Contains(in.Messages[0].Content, "历史摘要") || !strings.Contains(in.Messages[0].Content, initialGoal) {
+		system := ""
+		for _, message := range in.Messages {
+			if message.Role == schema.System {
+				system += message.Content + "\n"
+			}
+		}
+		if !strings.Contains(system, "历史摘要") || !strings.Contains(system, initialGoal) {
 			t.Error("summary lost original goal")
 		}
 		pending := map[string]bool{}

@@ -15,7 +15,37 @@ import (
 func validDecisionStatus(v string) bool {
 	return v == "pending" || v == "accepted" || v == "rejected" || v == "executed" || v == "canceled" || v == "evaluated"
 }
+func decisionKind(d types.DecisionProposal) string {
+	if d.ActionKind == "" {
+		return "restock"
+	}
+	return d.ActionKind
+}
 func validateDecision(in *types.DecisionProposal) error {
+	kind := decisionKind(*in)
+	if kind == "restock" && in.PlannedSpend != nil {
+		return bad("采购验证使用采购数量与进价，不另填推广预计支出")
+	}
+	if kind != "restock" && kind != "promote_existing" && kind != "observe" {
+		return bad("行动类型仅支持采购验证、推广现货或继续观察")
+	}
+	if utf8.RuneCountInString(in.Hypothesis) > 1000 || len(in.Steps) > 10 || len(in.StopConditions) > 10 {
+		return bad("经营假设最多1000字，执行事项及停止条件各最多10条")
+	}
+	for _, group := range [][]string{in.Steps, in.StopConditions} {
+		for _, step := range group {
+			if strings.TrimSpace(step) == "" || utf8.RuneCountInString(step) > 500 {
+				return bad("每项行动或停止条件需填写1至500字")
+			}
+		}
+	}
+	if kind != "restock" && (in.Quantity != 0 || in.UnitCost != nil || in.SalePrice != nil) {
+		return bad("推广与观察方案不包含采购参数，请清空采购数量、进价及售价")
+	}
+	if kind != "restock" && (strings.TrimSpace(in.Hypothesis) == "" || len(in.Steps) == 0 || len(in.StopConditions) == 0) {
+		return bad("请补齐待验证假设、执行事项和停止条件")
+	}
+
 	if in.Risks == nil {
 		in.Risks = []string{}
 	}
@@ -29,7 +59,7 @@ func validateDecision(in *types.DecisionProposal) error {
 			return bad("每条风险最多500字")
 		}
 	}
-	for _, v := range []*int64{in.UnitCost, in.SalePrice, in.BudgetMax} {
+	for _, v := range []*int64{in.UnitCost, in.SalePrice, in.BudgetMax, in.PlannedSpend} {
 		if v != nil && (*v < 0 || *v > maxPurchaseCost) {
 			return bad("假设金额必须为有效非负整数分")
 		}
@@ -94,9 +124,16 @@ func decisionProductSnapshot(tx *repo.Repository, shop, product uint, sku *uint,
 	}
 	return types.Map{"product_id": product, "sku_id": sku, "title": p.Title, "sales_units": units, "sales_amount": revenue, "net_sales_amount": profit.NetSalesAmount, "sales_cost": profit.SalesCost, "known_sales_cost": profit.KnownSalesCost, "unknown_cost_units": profit.UnknownCostUnits, "sales_gross_profit": profit.GrossProfit, "profit_status": profit.Status, "stock": stock, "stock_observed_at": time.Now(), "start_at": start, "end_at": end, "sales_basis": "completed_line_snapshots_before_refunds", "profit_basis": "attributable_revenue_minus_fifo_cost_after_recorded_refunds", "missing_fields": profit.MissingFields}, nil
 }
+func decisionProduct(tx *repo.Repository, d types.DecisionRecord) error {
+	if decisionKind(d.DecisionProposal) == "restock" || d.SKUID != nil {
+		return taskProduct(tx, d.ShopID, d.ProductID, d.SKUID)
+	}
+	_, err := tx.GetProduct(d.ShopID, d.ProductID, false, false)
+	return err
+}
 func saveDecisionSnapshot(tx *repo.Repository, d *types.DecisionRecord) error {
 	now := time.Now()
-	if err := taskProduct(tx, d.ShopID, d.ProductID, d.SKUID); err != nil {
+	if err := decisionProduct(tx, *d); err != nil {
 		return err
 	}
 	baseline, err := decisionProductSnapshot(tx, d.ShopID, d.ProductID, d.SKUID, now.AddDate(0, 0, -d.EvaluationDays), now)
@@ -164,6 +201,15 @@ func (s *Service) CreateDecision(ctx context.Context, shop uint, in types.Decisi
 }
 func decisionMissing(d types.DecisionRecord) []string {
 	v := []string{}
+	if decisionKind(d.DecisionProposal) != "restock" {
+		if d.PlannedSpend == nil {
+			v = append(v, "planned_spend")
+		}
+		if d.BudgetMax == nil {
+			v = append(v, "budget_max")
+		}
+		return v
+	}
 	if d.Quantity < 1 {
 		v = append(v, "quantity")
 	}
@@ -180,7 +226,17 @@ func decisionMissing(d types.DecisionRecord) []string {
 }
 func decisionGate(tx *repo.Repository, d types.DecisionRecord) (types.BudgetGate, error) {
 	if len(decisionMissing(d)) > 0 {
-		return types.BudgetGate{Status: "unknown", Reason: "需店主补齐采购数量、假设进价/售价和预算后才能接受"}, nil
+		return types.BudgetGate{Status: "unknown", Reason: "请补齐本次行动所需的金额与预算；采购方案另需数量、进价及售价"}, nil
+	}
+	if decisionKind(d.DecisionProposal) != "restock" {
+		if *d.PlannedSpend > *d.BudgetMax {
+			return types.BudgetGate{Status: "blocked", PlannedCost: *d.PlannedSpend, Reason: "预计支出超过本次预算"}, nil
+		}
+		if *d.PlannedSpend == 0 {
+			zero := int64(0)
+			return types.BudgetGate{Status: "ready", EffectiveCap: &zero, Reason: "已明确为零新增支出，仍由店主决定并登记执行"}, nil
+		}
+		return budgetGate(tx, types.BusinessTask{ShopID: d.ShopID, BudgetMax: *d.BudgetMax}, types.BusinessAction{Quantity: 1, UnitCost: *d.PlannedSpend})
 	}
 	return budgetGate(tx, types.BusinessTask{ShopID: d.ShopID, BudgetMax: *d.BudgetMax}, types.BusinessAction{Quantity: d.Quantity, UnitCost: *d.UnitCost})
 }
@@ -191,7 +247,7 @@ func decisionView(tx *repo.Repository, d types.DecisionRecord) (types.DecisionVi
 	if err != nil {
 		return v, err
 	}
-	if len(v.MissingFields) == 0 {
+	if len(v.MissingFields) == 0 && decisionKind(d.DecisionProposal) == "restock" {
 		v.Scenarios, err = simulationScenarios(types.BusinessAction{Quantity: d.Quantity, UnitCost: *d.UnitCost, SalePrice: *d.SalePrice, AssumedSellBPS: 6000})
 		if err != nil {
 			return v, err
@@ -296,12 +352,17 @@ func (s *Service) PatchDecision(ctx context.Context, shop, id uint, in types.Dec
 			if in.ParamsHash != d.ParamsHash || decisionHash(d.DecisionProposal) != d.ParamsHash {
 				return nil, conflict("DECISION_PARAMETERS_CHANGED", "确认的参数与当前草稿不一致")
 			}
-			if err = taskProduct(tx, shop, d.ProductID, d.SKUID); err != nil {
+			if err = decisionProduct(tx, d); err != nil {
 				return nil, err
 			}
-			if _, err = requireBudget(tx, types.BusinessTask{ShopID: shop, BudgetMax: *d.BudgetMax}, types.BusinessAction{Quantity: d.Quantity, UnitCost: *d.UnitCost}); err != nil {
-				return nil, err
+			gate, e := decisionGate(tx, d)
+			if e != nil {
+				return nil, e
 			}
+			if gate.Status != "ready" {
+				return nil, conflict("BUDGET_NOT_READY", gate.Reason)
+			}
+
 			values["status"] = "accepted"
 			values["accepted_at"] = now
 			values["approved_params_hash"] = d.ParamsHash
@@ -324,13 +385,23 @@ func (s *Service) PatchDecision(ctx context.Context, shop, id uint, in types.Dec
 			}
 			a := in.ActualAction
 			a.Description = strings.TrimSpace(a.Description)
-			if a.Description == "" || utf8.RuneCountInString(a.Description) > 2000 || a.Quantity < 1 || a.UnitCost < 0 {
+			if a.Description == "" || utf8.RuneCountInString(a.Description) > 2000 || (decisionKind(d.DecisionProposal) == "restock" && (a.Quantity < 1 || a.UnitCost < 0)) {
 				return nil, bad("请填写已完成行动、实际数量及非负进价")
 			}
-			cost, e := amount(a.UnitCost, a.Quantity)
+			var cost int64
+			var e error
+			if decisionKind(d.DecisionProposal) == "restock" {
+				cost, e = amount(a.UnitCost, a.Quantity)
+			} else {
+				if a.Spend == nil || *a.Spend < 0 || a.Quantity != 0 || a.UnitCost != 0 || a.PurchaseID != nil {
+					return nil, bad("请登记非采购行动的实际支出，零支出请明确填0，不可引用采购记录")
+				}
+				cost = *a.Spend
+			}
 			if e != nil || cost > maxPurchaseCost {
 				return nil, bad("实际记录金额无效")
 			}
+
 			executed := now
 			if a.ExecutedAt != nil {
 				executed = *a.ExecutedAt
@@ -369,7 +440,13 @@ func (s *Service) PatchDecision(ctx context.Context, shop, id uint, in types.Dec
 				cap = *gate.EffectiveCap
 				budgetBreached = cost > cap
 			}
-			raw, _ := json.Marshal(types.Map{"description": a.Description, "quantity": a.Quantity, "unit_cost": a.UnitCost, "cost": cost, "purchase_id": a.PurchaseID, "executed_at": executed, "source": source, "budget_breached_or_unknown": budgetBreached, "recording_only": true})
+			raw, _ := json.Marshal(types.Map{"action_kind": decisionKind(d.DecisionProposal), "description": a.Description, "quantity": a.Quantity, "unit_cost": a.UnitCost, "cost": cost, "purchase_id": a.PurchaseID, "executed_at": executed, "source": source, "budget_breached_or_unknown": budgetBreached, "recording_only": true})
+			baseline, e := decisionProductSnapshot(tx, shop, d.ProductID, d.SKUID, executed.AddDate(0, 0, -d.EvaluationDays), executed)
+			if e != nil {
+				return nil, e
+			}
+			baselineRaw, _ := json.Marshal(baseline)
+			values["baseline_json"] = string(baselineRaw)
 			due := executed.AddDate(0, 0, d.EvaluationDays)
 			values["status"] = "executed"
 			values["executed_at"] = executed
@@ -386,6 +463,9 @@ func (s *Service) PatchDecision(ctx context.Context, shop, id uint, in types.Dec
 }
 
 func (s *Service) EvaluateDecision(ctx context.Context, shop, id uint, in types.DecisionEvaluationInput, m types.Mutation) (types.MutationResult, error) {
+	return s.evaluateDecision(ctx, shop, id, in, m, "owner")
+}
+func (s *Service) evaluateDecision(ctx context.Context, shop, id uint, in types.DecisionEvaluationInput, m types.Mutation, source string) (types.MutationResult, error) {
 	return s.mutate(ctx, m, func(tx *repo.Repository) (any, error) {
 		d, err := tx.GetDecision(shop, id, true)
 		if err != nil {
@@ -432,7 +512,7 @@ func (s *Service) EvaluateDecision(ctx context.Context, shop, id uint, in types.
 		evaluation := types.Map{"outcome": outcome, "expected_units": d.ExpectedUnits, "observed_units": units, "observed_days": elapsed, "daily_units_change": rateChange, "baseline_units": baselineUnits, "baseline_days": d.EvaluationDays, "causality": "只报告同期变化，没有对照组，不能断言建议导致变化", "uncertainty": []string{"未控制促销、价格、季节性或其他行动", "成本覆盖和退款归属以本次结果为准；毛利不包含经营费用和税费"}, "owner_notes": in.OwnerNotes}
 		actualJSON, _ := json.Marshal(actual)
 		evaluationJSON, _ := json.Marshal(evaluation)
-		f := types.DecisionFeedback{ShopID: shop, DecisionID: d.ID, ActualOutcomeJSON: string(actualJSON), EvaluationJSON: string(evaluationJSON), OwnerNotes: strings.TrimSpace(in.OwnerNotes), Interim: interim}
+		f := types.DecisionFeedback{Source: source, ShopID: shop, DecisionID: d.ID, ActualOutcomeJSON: string(actualJSON), EvaluationJSON: string(evaluationJSON), OwnerNotes: strings.TrimSpace(in.OwnerNotes), Interim: interim}
 		if err = tx.CreateDecisionFeedback(&f); err != nil {
 			return nil, err
 		}
@@ -445,6 +525,29 @@ func (s *Service) EvaluateDecision(ctx context.Context, shop, id uint, in types.
 		}
 		return &types.DecisionFeedbackView{DecisionFeedback: f, ActualOutcome: rawJSON(f.ActualOutcomeJSON), Evaluation: rawJSON(f.EvaluationJSON)}, nil
 	})
+}
+
+// Only already recorded actions are reviewed. Optimistic version checks and the
+// existing row lock ensure concurrent workers cannot create duplicate final reviews.
+func (s *Service) ProcessDueDecisionReviews(ctx context.Context, limit int) (int, error) {
+	if limit < 1 || limit > 20 {
+		limit = 10
+	}
+	rows, err := s.repo.WithContext(ctx).DueDecisionReviews(time.Now(), limit)
+	if err != nil {
+		return 0, err
+	}
+	count := 0
+	for _, d := range rows {
+		if ctx.Err() != nil {
+			return count, ctx.Err()
+		}
+		_, e := s.evaluateDecision(ctx, d.ShopID, d.ID, types.DecisionEvaluationInput{Version: d.Version}, types.Mutation{Status: 200}, "scheduled")
+		if e == nil {
+			count++
+		}
+	}
+	return count, nil
 }
 func (s *Service) GetDecisionFeedback(ctx context.Context, shop, decision, id uint) (types.Response, error) {
 	v, err := s.repo.WithContext(ctx).GetDecisionFeedback(shop, id)

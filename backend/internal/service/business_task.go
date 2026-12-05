@@ -539,7 +539,14 @@ func (s *Service) RunBusinessTasks(ctx context.Context) {
 	ticker := time.NewTicker(30 * time.Second)
 	defer ticker.Stop()
 	for {
+		if ctx.Err() != nil {
+			return
+		}
 		_, _ = s.ProcessBusinessTasks(ctx, 10)
+		if ctx.Err() != nil {
+			return
+		}
+		_, _ = s.ProcessDueDecisionReviews(ctx, 10)
 		select {
 		case <-ctx.Done():
 			return

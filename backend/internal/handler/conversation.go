@@ -101,3 +101,22 @@ func (h *Handler) GetConversationSummary(c *gin.Context) {
 	v, e := h.service.GetConversationSummary(c.Request.Context(), shopID(c), id)
 	send(c, v, e)
 }
+
+func (h *Handler) ResolveConversation(c *gin.Context) {
+	q := types.Query(c.Request.URL.Query())
+	id := uint64(0)
+	if text := q.Query("scope_id"); text != "" {
+		value, err := strconv.ParseUint(text, 10, 63)
+		if err != nil {
+			fail(c, bad("scope_id无效"))
+			return
+		}
+		id = value
+	}
+	kind := q.Query("scope_type")
+	if kind == "" {
+		kind = "global"
+	}
+	value, err := h.service.ResolveConversation(c.Request.Context(), shopID(c), types.ConversationScope{Type: kind, ID: uint(id)})
+	send(c, value, err)
+}

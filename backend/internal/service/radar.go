@@ -213,55 +213,65 @@ func (s *Service) ListOpportunities(ctx context.Context, shop uint, q types.Quer
 func (s *Service) GetOpportunity(ctx context.Context, shop, id uint) (types.Response, error) {
 	var v types.OpportunityDetail
 	err := s.repo.WithContext(ctx).ReadSnapshot(func(tx *repo.Repository) error {
-		o, err := tx.GetOpportunity(shop, id, false)
-		if err != nil {
-			return err
-		}
-		v.Opportunity = o
-		v.Evidence, v.EvidenceTotal, err = tx.OpportunityEvidence(shop, id)
-		if err != nil {
-			return err
-		}
-		v.Tasks, err = tx.OpportunityTasks(shop, id)
-		if err != nil {
-			return err
-		}
-		profile, err := tx.GetStoreProfile(shop)
-		v.StoreProfile = profileView(profile)
-		if err != nil {
-			return err
-		}
-		now := time.Now()
-		products, e := productMetrics(tx, shop, metricWindow(7, now))
-		if e != nil {
-			return e
-		}
-		v.ExternalSources = []types.RadarHotspotDetail{}
-		if o.Kind == "external_hotspot" {
-			h, e := tx.RadarHotspot(shop, o.SourceID)
-			if e != nil {
-				return e
-			}
-			_, details, e := radarGroup(tx, shop, h, profile, products, now)
-			if e != nil {
-				return e
-			}
-			for i := range details {
-				if len(details[i].Snapshots) > 6 {
-					details[i].Snapshots = details[i].Snapshots[:6]
-				}
-			}
-			v.ExternalSources = details
-			if len(details) > 0 {
-				v.Hotspot = &details[0]
-			}
-		}
-		if e = buildRadarDossier(tx, shop, &v, products); e != nil {
-			return e
-		}
-		return nil
+		var e error
+		v, e = opportunityDetail(tx, shop, id)
+		return e
 	})
 	return types.Response{Data: v, Meta: radarMeta()}, err
+}
+func opportunityDetail(tx *repo.Repository, shop, id uint) (types.OpportunityDetail, error) {
+	var v types.OpportunityDetail
+	o, err := tx.GetOpportunity(shop, id, false)
+	if err != nil {
+		return v, err
+	}
+	v.Opportunity = o
+	v.ActionPlans, err = tx.OpportunityDecisions(shop, id)
+	if err != nil {
+		return v, err
+	}
+	v.Evidence, v.EvidenceTotal, err = tx.OpportunityEvidence(shop, id)
+	if err != nil {
+		return v, err
+	}
+	v.Tasks, err = tx.OpportunityTasks(shop, id)
+	if err != nil {
+		return v, err
+	}
+	profile, err := tx.GetStoreProfile(shop)
+	v.StoreProfile = profileView(profile)
+	if err != nil {
+		return v, err
+	}
+	now := time.Now()
+	products, e := productMetrics(tx, shop, metricWindow(7, now))
+	if e != nil {
+		return v, e
+	}
+	v.ExternalSources = []types.RadarHotspotDetail{}
+	if o.Kind == "external_hotspot" {
+		h, e := tx.RadarHotspot(shop, o.SourceID)
+		if e != nil {
+			return v, e
+		}
+		_, details, e := radarGroup(tx, shop, h, profile, products, now)
+		if e != nil {
+			return v, e
+		}
+		for i := range details {
+			if len(details[i].Snapshots) > 6 {
+				details[i].Snapshots = details[i].Snapshots[:6]
+			}
+		}
+		v.ExternalSources = details
+		if len(details) > 0 {
+			v.Hotspot = &details[0]
+		}
+	}
+	if e = buildRadarDossier(tx, shop, &v, products); e != nil {
+		return v, e
+	}
+	return v, nil
 }
 func (s *Service) PatchOpportunity(ctx context.Context, shop, id uint, in types.OpportunityPatch, m types.Mutation) (types.MutationResult, error) {
 	if !validOpportunityStatus(in.Status) || in.Status == "validating" {

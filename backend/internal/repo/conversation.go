@@ -11,7 +11,7 @@ func (r *Repository) CreateConversation(v *types.Conversation) error {
 	return normalize(r.db.Omit("Shop").Create(v).Error)
 }
 func (r *Repository) GetConversation(shop, id uint, lock bool) (types.Conversation, error) {
-	q := r.db
+	q := r.ownedConversations()
 	if lock {
 		q = q.Clauses(clause.Locking{Strength: "UPDATE"})
 	}
@@ -30,7 +30,7 @@ func (r *Repository) CreateAgentRun(v *types.AgentRun) error {
 }
 func (r *Repository) GetAgentRun(shop, id uint) (types.AgentRun, error) {
 	var v types.AgentRun
-	err := r.db.Where("shop_id = ? AND id = ?", shop, id).First(&v).Error
+	err := r.db.Where("shop_id = ? AND id = ?", shop, id).Where("conversation_id IN (?)", r.ownedConversations().Select("id")).First(&v).Error
 	return v, normalize(err)
 }
 func (r *Repository) FindAgentRequest(conversation uint, key string) (*types.AgentRun, error) {

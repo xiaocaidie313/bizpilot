@@ -40,7 +40,7 @@ func checkInventoryAgentContract(t *testing.T, database *gorm.DB, shop, foreign 
 		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 			t.Error(err)
 		}
-		expected := map[string]bool{"get_inventory_summary": true, "query_products": true, "get_product": true, "get_product_sales_rankings": true, "get_store_profile": true, "query_purchase_orders": true, "get_purchase_order": true, "get_product_metrics": true, "query_business_tasks": true, "get_business_task": true, "query_opportunities": true, "get_opportunity": true}
+		expected := map[string]bool{"get_inventory_summary": true, "query_products": true, "get_product": true, "get_product_sales_rankings": true, "get_store_profile": true, "query_purchase_orders": true, "get_purchase_order": true, "get_product_metrics": true, "query_business_tasks": true, "get_business_task": true, "query_opportunities": true, "get_opportunity": true, "prepare_opportunity_simulation": true, "preview_opportunity_simulation": true, "get_radar_topic": true}
 		if len(body.Tools) != len(expected) {
 			t.Errorf("wrong readonly Eino tool set: got %d", len(body.Tools))
 		}

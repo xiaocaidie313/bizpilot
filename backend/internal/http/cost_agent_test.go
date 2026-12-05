@@ -33,7 +33,14 @@ func TestCostAgentUsesLiveFIFOAndProfitEvidence(t *testing.T) {
 			t.Error(err)
 			return
 		}
-		if !strings.Contains(in.Messages[0].Content, "成本工具已接入") || !strings.Contains(in.Messages[0].Content, fmt.Sprintf(`"sku_id":"%d"`, sku)) {
+		// Execution-budget messages and business instructions are separate system messages.
+		system := ""
+		for _, message := range in.Messages {
+			if message.Role == "system" {
+				system += message.Content + "\n"
+			}
+		}
+		if !strings.Contains(system, "成本工具已接入") || !strings.Contains(system, fmt.Sprintf(`"sku_id":"%d"`, sku)) {
 			t.Error("cost instructions or selected SKU context missing")
 		}
 		w.Header().Set("Content-Type", "text/event-stream")

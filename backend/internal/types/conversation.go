@@ -6,8 +6,11 @@ import (
 )
 
 type Conversation struct {
+	OwnerID     uint      `gorm:"not null;default:0;uniqueIndex:conversation_scope" json:"owner_id,omitempty"`
+	ScopeType   string    `gorm:"not null;default:legacy;uniqueIndex:conversation_scope" json:"scope_type"`
+	ScopeID     *uint     `gorm:"uniqueIndex:conversation_scope" json:"scope_id"`
 	ID          uint      `gorm:"primaryKey" json:"id"`
-	ShopID      uint      `gorm:"index;not null" json:"shop_id"`
+	ShopID      uint      `gorm:"index;not null;uniqueIndex:conversation_scope" json:"shop_id"`
 	Shop        Shop      `gorm:"foreignKey:ShopID" json:"-"`
 	Title       string    `json:"title"`
 	NextSeq     int64     `json:"next_seq"`
@@ -16,7 +19,9 @@ type Conversation struct {
 	UpdatedAt   time.Time `gorm:"index" json:"updated_at"`
 }
 type ConversationInput struct {
-	Title string `json:"title"`
+	ScopeType string `json:"scope_type,omitempty"`
+	ScopeID   *uint  `json:"scope_id,omitempty"`
+	Title     string `json:"title"`
 }
 type ConversationMessage struct {
 	ID             uint         `gorm:"primaryKey" json:"id"`

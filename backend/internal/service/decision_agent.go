@@ -31,7 +31,7 @@ func (s *Service) DecisionHistory(ctx context.Context, shop, product uint, limit
 			f := feedback[0]
 			latest = types.Map{"feedback_id": f.ID, "interim": f.Interim, "actual_outcome": rawJSON(f.ActualOutcomeJSON), "evaluation": rawJSON(f.EvaluationJSON), "created_at": f.CreatedAt}
 		}
-		out = append(out, types.Map{"id": d.ID, "product_id": d.ProductID, "sku_id": d.SKUID, "problem": d.Problem, "recommendation": clipped(d.Recommendation, 500), "status": d.Status, "source": d.Source, "latest_feedback": latest, "created_at": d.CreatedAt})
+		out = append(out, types.Map{"id": d.ID, "product_id": d.ProductID, "sku_id": d.SKUID, "problem": d.Problem, "recommendation": clipped(d.Recommendation, 500), "action_kind": decisionKind(d.DecisionProposal), "hypothesis": d.Hypothesis, "steps": d.Steps, "stop_conditions": d.StopConditions, "status": d.Status, "source": d.Source, "latest_feedback": latest, "created_at": d.CreatedAt})
 	}
 	return types.Response{Data: out, Pagination: &page, Meta: decisionMeta()}, nil
 }
@@ -74,8 +74,12 @@ func (s *Service) decisionTools(shop, conversation uint) []inventory.Tool {
 			}
 			return toolResult(s.GetDecision(ctx, shop, in.ID))
 		}},
-		{Name: "create_decision_draft", Label: "保存经营建议草稿", Description: "在用户要求调查或形成方案时，把建议保存为pending供店主审核，不能接受/执行/修改库存。必须结合本店商品/规格、机会依据、反证与预算解释，缺数据写入风险。只能提出目标与数量，进价、售价和预算留空，须店主补齐确认；不得通过本工具编造成本或确认行动。", Parameters: toolSchema(`{"product_id":{"type":"integer","minimum":1},"sku_id":{"type":"integer","minimum":1},"opportunity_id":{"type":"integer","minimum":1},"problem":{"type":"string","maxLength":1000},"recommendation":{"type":"string","maxLength":3000},"risks":{"type":"array","items":{"type":"string"},"maxItems":10},"expected_units":{"type":"integer","minimum":1},"evaluation_days":{"type":"integer","minimum":1,"maximum":90},"quantity":{"type":"integer","minimum":0}}`, "product_id", "problem", "recommendation", "risks", "expected_units", "evaluation_days"), Query: func(ctx context.Context, raw json.RawMessage) (json.RawMessage, error) {
+		{Name: "create_decision_draft", Label: "保存经营建议草稿", Description: "按用户要求保存pending待审核方案，不接受、执行或改库存。核对商品/规格、机会与反证、销量、预算和在途，缺项列风险。支持restock/promote_existing/observe；非采购必填hypothesis/steps/stop_conditions且quantity=0，无曝光不算转化率。未知金额含推广支出留null。按本工具schema填写product_id/problem/recommendation/risks/expected_units/evaluation_days；勿用情景字段title/target_units/observation_days/promotion_spend/budget_amount/note。", Parameters: toolSchema(`{"action_kind":{"type":"string","enum":["restock","promote_existing","observe"]},"hypothesis":{"type":"string","maxLength":1000},"steps":{"type":"array","items":{"type":"string","maxLength":500},"maxItems":10},"stop_conditions":{"type":"array","items":{"type":"string","maxLength":500},"maxItems":10},"product_id":{"type":"integer","minimum":1},"sku_id":{"type":"integer","minimum":1},"opportunity_id":{"type":"integer","minimum":1},"problem":{"type":"string","maxLength":1000},"recommendation":{"type":"string","maxLength":3000},"risks":{"type":"array","items":{"type":"string"},"maxItems":10},"expected_units":{"type":"integer","minimum":1},"evaluation_days":{"type":"integer","minimum":1,"maximum":90},"quantity":{"type":"integer","minimum":0}}`, "product_id", "problem", "recommendation", "risks", "expected_units", "evaluation_days"), Query: func(ctx context.Context, raw json.RawMessage) (json.RawMessage, error) {
 			var in struct {
+				ActionKind     string   `json:"action_kind"`
+				Hypothesis     string   `json:"hypothesis"`
+				Steps          []string `json:"steps"`
+				StopConditions []string `json:"stop_conditions"`
 				ProductID      uint     `json:"product_id"`
 				SKUID          *uint    `json:"sku_id"`
 				OpportunityID  *uint    `json:"opportunity_id"`
@@ -97,7 +101,7 @@ func (s *Service) decisionTools(shop, conversation uint) []inventory.Tool {
 			if call == "" {
 				return toolInputError(bad("草稿缺少工具调用标识"))
 			}
-			proposal := types.DecisionProposal{ProductID: in.ProductID, SKUID: in.SKUID, OpportunityID: in.OpportunityID, Problem: in.Problem, Recommendation: in.Recommendation, Risks: in.Risks, ExpectedUnits: in.ExpectedUnits, EvaluationDays: in.EvaluationDays, Quantity: in.Quantity}
+			proposal := types.DecisionProposal{ActionKind: in.ActionKind, Hypothesis: in.Hypothesis, Steps: in.Steps, StopConditions: in.StopConditions, ProductID: in.ProductID, SKUID: in.SKUID, OpportunityID: in.OpportunityID, Problem: in.Problem, Recommendation: in.Recommendation, Risks: in.Risks, ExpectedUnits: in.ExpectedUnits, EvaluationDays: in.EvaluationDays, Quantity: in.Quantity}
 			var result types.DecisionRecord
 			err := s.repo.WithContext(ctx).Transaction(func(tx *repo.Repository) error {
 				c, e := tx.GetConversation(shop, conversation, true)

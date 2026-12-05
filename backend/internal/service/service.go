@@ -23,7 +23,7 @@ type Service struct {
 }
 
 func New(repository *repo.Repository, models ...types.ChatModel) *Service {
-	s := &Service{repo: repository, trendClient: trendapi.New(), contextBudget: 65536}
+	s := &Service{repo: repository, trendClient: trendapi.New(), contextBudget: 98304}
 	if value, err := strconv.Atoi(os.Getenv("AGENT_CONTEXT_BUDGET")); err == nil && value >= 16384 && value <= 262144 {
 		s.contextBudget = value
 	}

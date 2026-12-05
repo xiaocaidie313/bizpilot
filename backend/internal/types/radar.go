@@ -109,6 +109,7 @@ type OpportunityEvidenceInput struct {
 	ObservedAt time.Time `json:"observed_at"`
 }
 type OpportunityDetail struct {
+	ActionPlans     []DecisionRecord     `json:"action_plans"`
 	Dossier         RadarDossier         `json:"dossier"`
 	ExternalSources []RadarHotspotDetail `json:"external_sources"`
 	Hotspot         *RadarHotspotDetail  `json:"hotspot,omitempty"`

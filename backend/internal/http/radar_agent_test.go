@@ -58,7 +58,10 @@ func TestRadarTaskAgentEvidenceAndReadOnlyScope(t *testing.T) {
 	}
 	r = NewRouter(service.New(repo.New(db), client))
 	for _, tc := range []struct{ name, args, expected string }{
-		{name, args, expected}, {"get_business_task", fmt.Sprintf(`{"task_id":%d}`, task.ID), "waiting_approval"},
+		{name, args, expected},
+		{"prepare_opportunity_simulation", fmt.Sprintf(`{"opportunity_id":%d}`, opportunity.ID), "missing_fields"},
+		{"prepare_opportunity_simulation", fmt.Sprintf(`{"opportunity_id":%d}`, secret.ID), "NOT_FOUND"},
+		{"prepare_opportunity_simulation", `{"opportunity_id":1,"approve":true}`, "INVALID_ARGUMENT"}, {"get_business_task", fmt.Sprintf(`{"task_id":%d}`, task.ID), "waiting_approval"},
 		{"query_opportunities", `{"page_size":1}`, "pagination"}, {"query_business_tasks", `{"page_size":1}`, "pagination"},
 		{"get_opportunity", fmt.Sprintf(`{"opportunity_id":%d}`, secret.ID), "NOT_FOUND"},
 		{"get_opportunity", `{"opportunity_id":1,"status":"approved"}`, "INVALID_ARGUMENT"},

@@ -9,6 +9,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"math"
 	"strings"
@@ -125,11 +126,31 @@ func ChatError(err error) error {
 	}
 	var limit *inventory.LimitError
 	if errors.As(err, &limit) {
-		message := "本轮分析达到模型请求上限（4 次），已停止。已查询的依据保留在对话中"
+		maximum := limit.Maximum
+		if maximum == 0 {
+			maximum = inventory.MaxModelRequests
+		}
+		message := fmt.Sprintf("本轮分析达到模型请求上限（%d 次），已停止。已查询的依据保留在对话中", maximum)
 		if limit.Resource == "tool_calls" {
-			message = "本轮分析达到工具调用上限（8 次），已停止。已查询的依据保留在对话中"
+			maximum = limit.Maximum
+			if maximum == 0 {
+				maximum = inventory.MaxToolCalls
+			}
+			message = fmt.Sprintf("本轮分析达到工具调用上限（%d 次），已停止。已查询的依据保留在对话中", maximum)
 		}
 		return &types.BusinessError{Status: 422, Code: "AGENT_LIMIT_REACHED", Message: message}
+	}
+	if errors.Is(err, inventory.ErrToolProtocol) {
+		return &types.BusinessError{Status: 502, Code: "AGENT_TOOL_PROTOCOL_ERROR", Message: "模型未正确提交工具调用，未确认保存成功；已查询依据保留，请重新生成或查看已有草稿"}
+	}
+	if errors.Is(err, inventory.ErrEmptyResponse) {
+		return &types.BusinessError{Status: 502, Code: "AGENT_EMPTY_RESPONSE", Message: "模型未返回正文或工具调用，自动恢复后仍未完成；已查询依据保留，尚未保存的方案不会视为已完成"}
+	}
+	if errors.Is(err, inventory.ErrOutputTruncated) {
+		return &types.BusinessError{Status: 502, Code: "AGENT_OUTPUT_TRUNCATED", Message: "模型输出被截断，自动恢复后仍未完成；已查询依据保留，草稿保存未获成功确认，可重新生成"}
+	}
+	if errors.Is(err, inventory.ErrMissingOpportunityEvidence) {
+		return &types.BusinessError{Status: 502, Code: "OPPORTUNITY_EVIDENCE_REQUIRED", Message: "本轮尚未读取该机会的最新依据，调查未完成；请重试核对证据"}
 	}
 	if errors.Is(err, inventory.ErrInvalidResponse) {
 		return &types.BusinessError{Status: 502, Code: "AGENT_INVALID_RESPONSE", Message: "分析未返回完整答案，已查询的依据保留在对话中"}

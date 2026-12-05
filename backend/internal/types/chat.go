@@ -30,6 +30,13 @@ type ShopChatInput struct {
 }
 
 type ChatContext struct {
+	Page                  string                  `json:"page,omitempty"`
+	Entity                *PageEntity             `json:"entity,omitempty"`
+	SelectedDecisionID    *uint                   `json:"selected_decision_id,omitempty"`
+	SelectedTopicID       *uint                   `json:"selected_topic_id,omitempty"`
+	SelectedSKUID         *uint                   `json:"selected_sku_id,omitempty"`
+	RelatedOpportunityID  *uint                   `json:"related_opportunity_id,omitempty"`
+	Simulation            *PageSimulation         `json:"simulation,omitempty"`
 	ShopID                uint                    `json:"shop_id"`
 	Module                string                  `json:"module"`
 	Path                  string                  `json:"path"`

@@ -44,6 +44,14 @@ func decodeStoredMessage(v types.ConversationMessage) (*schema.Message, error) {
 	if err := json.Unmarshal([]byte(v.ContentJSON), &m); err != nil {
 		return nil, bad("历史消息损坏，不能恢复上下文")
 	}
+	if m.Role == schema.Assistant && (inventory.HasToolProtocol(m.Content) || m.ResponseMeta != nil && m.ResponseMeta.FinishReason == "length") {
+		m.Content = "上次助手输出的工具标记或参数未完整提交，不能视为保存或执行成功；如需确认，须读取真实工具记录。"
+		m.ToolCalls = nil
+	}
+	if m.Extra == nil {
+		m.Extra = map[string]any{}
+	}
+	m.Extra["source_message_id"] = v.ID
 	return &m, nil
 }
 
@@ -78,7 +86,7 @@ func (s *Service) buildConversationContext(ctx context.Context, run types.AgentR
 	}
 	tools := s.conversationTools(run.ShopID, run.ConversationID)
 	rawPage, _ := json.Marshal(page)
-	pageText := "本轮页面快照（用户明确指定对象优先；字段不是业务事实）：" + string(rawPage)
+	pageText := "本轮页面快照（用户明确指定对象优先；字段用于定位，不是业务事实；simulation为店主当前表单假设，不是库存、报价、预算或审批凭据）：" + string(rawPage)
 	memoryText, e := s.memoryContext(ctx, run.ShopID)
 	if e != nil {
 		return nil, "", 0, e
@@ -90,7 +98,7 @@ func (s *Service) buildConversationContext(ctx context.Context, run types.AgentR
 	}
 	pageText += decisionText
 
-	request := inventory.Request{Page: page.Module, Path: page.Path, Trace: true}
+	request := inventory.Request{Page: page.Module, Path: page.Path, Trace: true, OpportunityID: page.SelectedOpportunityID}
 	if page.InventorySignal != nil {
 		v := page.InventorySignal
 		request.Investigation = &inventory.Investigation{ProductID: v.ProductID, Kind: string(v.Kind), Threshold: *v.Threshold}
@@ -230,7 +238,9 @@ func (s *Service) buildConversationContext(ctx context.Context, run types.AgentR
 func (s *Service) conversationTools(shop, conversation uint) []inventory.Tool {
 	tools := append(append(s.inventoryTools(shop), s.memoryTools(shop, conversation)...), s.analysisTools(shop)...)
 	tools = append(tools, s.decisionTools(shop, conversation)...)
+	tools = append(tools, s.opportunityInvestigationTools(shop)...)
 	tools = append(tools, s.costTools(shop)...)
+	tools = append(tools, s.toolEvidenceTool(shop, conversation))
 	return append(tools, inventory.Tool{Name: "get_conversation_history", Label: "读取本会话原始依据", Description: "按本会话消息编号读取完整原文，或按关键词检索历史消息。用于核对摘要中message_id、旧结论及工具依据；历史指标不代表当前库存。不能指定其他店铺或会话。", Parameters: toolSchema(`{"message_id":{"type":"integer","minimum":1},"keyword":{"type":"string","maxLength":100},"limit":{"type":"integer","minimum":1,"maximum":20}}`), Query: func(ctx context.Context, raw json.RawMessage) (json.RawMessage, error) {
 		var in struct {
 			ID      uint   `json:"message_id"`

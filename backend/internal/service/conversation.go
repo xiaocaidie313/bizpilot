@@ -9,6 +9,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"github.com/cloudwego/eino/schema"
 	"strings"
 	"time"
@@ -23,6 +24,15 @@ func clipped(s string, n int) string {
 	return s
 }
 func (s *Service) CreateConversation(ctx context.Context, shop uint, in types.ConversationInput, m types.Mutation) (types.MutationResult, error) {
+	if in.ScopeType != "" {
+		return s.mutate(ctx, m, func(tx *repo.Repository) (any, error) {
+			value, err := createScopedConversation(tx, shop, in)
+			return &value, err
+		})
+	}
+	if in.ScopeID != nil {
+		return types.MutationResult{}, bad("scope_id需要同时提供scope_type")
+	}
 	in.Title = strings.TrimSpace(in.Title)
 	if utf8.RuneCountInString(in.Title) > 100 {
 		return types.MutationResult{}, bad("会话标题最多100字")
@@ -37,14 +47,26 @@ func (s *Service) CreateConversation(ctx context.Context, shop uint, in types.Co
 	})
 }
 func (s *Service) ListConversations(ctx context.Context, shop uint, q types.Query) (types.Response, error) {
-	if err := checkQuery(q, "page", "page_size"); err != nil {
+	if err := checkQuery(q, "page", "page_size", "scope_type", "scope_id"); err != nil {
 		return types.Response{}, err
 	}
 	opt, err := options(q, map[string]string{"updated_at": "updated_at"}, "updated_at")
 	if err != nil {
 		return types.Response{}, err
 	}
-	rows, page, err := s.repo.WithContext(ctx).ListConversations(shop, opt)
+	kind := q.Query("scope_type")
+	id := uint(0)
+	if kind != "" && kind != "global" && kind != "opportunity" {
+		return types.Response{}, bad("会话范围无效")
+	}
+	if kind == "opportunity" {
+		value, e := queryInt(q, "scope_id", 0, 1, 1<<62)
+		if e != nil {
+			return types.Response{}, e
+		}
+		id = uint(value)
+	}
+	rows, page, err := s.repo.WithContext(ctx).ListScopedConversations(shop, kind, id, opt)
 	return types.Response{Data: rows, Pagination: &page}, err
 }
 func (s *Service) GetConversation(ctx context.Context, shop, id uint) (types.Response, error) {
@@ -241,10 +263,16 @@ func (s *Service) validatePageContext(ctx context.Context, shop uint, in types.C
 	}
 	return s.checkInventorySignalContext(ctx, shop, in.InventorySignal)
 }
-func (s *Service) beginAgentRun(ctx context.Context, shop, conversation uint, in types.PersistentChatInput) (types.AgentRun, bool, error) {
+func (s *Service) beginAgentRun(ctx context.Context, shop, conversation uint, in types.PersistentChatInput, leaseDuration time.Duration) (types.AgentRun, bool, error) {
 	var result types.AgentRun
 	replay := false
-	raw, _ := json.Marshal(in)
+	hashInput := in
+	// Keep omitted max_tokens stable across the change from the legacy 2048 default.
+	// This marker is only for request replay, never the provider output budget.
+	if hashInput.MaxTokens == 0 {
+		hashInput.MaxTokens = 2048
+	}
+	raw, _ := json.Marshal(hashInput)
 	sum := sha256.Sum256(raw)
 	hash := hex.EncodeToString(sum[:])
 	page, _ := json.Marshal(in.Context)
@@ -252,6 +280,9 @@ func (s *Service) beginAgentRun(ctx context.Context, shop, conversation uint, in
 		c, err := tx.GetConversation(shop, conversation, true)
 		if err != nil {
 			return err
+		}
+		if c.ScopeType == "opportunity" && (c.ScopeID == nil || contextOpportunity(in.Context) != *c.ScopeID) {
+			return conflict("CONVERSATION_SCOPE_MISMATCH", "当前页面对象与会话不一致，请切回对应机会对话")
 		}
 		old, err := tx.FindAgentRequest(conversation, in.ClientRequestID)
 		if err != nil {
@@ -290,13 +321,13 @@ func (s *Service) beginAgentRun(ctx context.Context, shop, conversation uint, in
 		if model, ok := s.chat.(interface{ ModelName() string }); ok {
 			modelName = model.ModelName()
 		}
-		run := types.AgentRun{ShopID: shop, ConversationID: conversation, ClientRequestID: in.ClientRequestID, RequestHash: hash, Status: "running", Model: modelName, ContextJSON: string(page), RetryOfRunID: in.RetryOfRunID, LeaseUntil: time.Now().Add(90 * time.Second)}
+		run := types.AgentRun{ShopID: shop, ConversationID: conversation, ClientRequestID: in.ClientRequestID, RequestHash: hash, Status: "running", Model: modelName, ContextJSON: string(page), RetryOfRunID: in.RetryOfRunID, LeaseUntil: time.Now().Add(leaseDuration + 30*time.Second)}
 		if in.RetryOfRunID != nil {
 			previous, e := tx.GetAgentRun(shop, *in.RetryOfRunID)
 			if e != nil {
 				return e
 			}
-			if previous.ConversationID != conversation || (previous.Status != "failed" && previous.Status != "canceled") {
+			if previous.ConversationID != conversation || (previous.Status != "failed" && previous.Status != "canceled" && !(previous.Status == "completed" && inventory.HasToolProtocol(previous.PartialContent))) {
 				return conflict("RUN_NOT_RETRYABLE", "只能重试本会话失败或取消的执行")
 			}
 			latest, e := tx.LatestConversationUser(conversation)
@@ -341,7 +372,11 @@ func cleanModelMessage(m *schema.Message) *schema.Message {
 	if m == nil {
 		return nil
 	}
-	return &schema.Message{Role: m.Role, Content: m.Content, Name: m.Name, ToolCalls: m.ToolCalls, ToolCallID: m.ToolCallID}
+	clean := &schema.Message{Role: m.Role, Content: m.Content, Name: m.Name, ToolCalls: m.ToolCalls, ToolCallID: m.ToolCallID}
+	if m.ResponseMeta != nil {
+		clean.ResponseMeta = &schema.ResponseMeta{FinishReason: m.ResponseMeta.FinishReason, Usage: m.ResponseMeta.Usage}
+	}
+	return clean
 }
 func (s *Service) recordAgentEvent(ctx context.Context, run types.AgentRun, event inventory.Event, partial string) error {
 	return s.repo.WithContext(ctx).Transaction(func(tx *repo.Repository) error {
@@ -390,6 +425,17 @@ func (s *Service) recordAgentEvent(ctx context.Context, run types.AgentRun, even
 					}
 				}
 				audit := types.AgentToolCall{ConversationID: c.ID, RunID: r.ID, ProviderCallID: call.ID, Name: call.Function.Name, Label: label, ArgumentsJSON: args, Status: "queued"}
+				if inventory.HasToolProtocol(event.Message.Content) || event.Message.ResponseMeta != nil && event.Message.ResponseMeta.FinishReason == "length" {
+					now := time.Now()
+					audit.Status = "stopped"
+					audit.ErrorCode = "INVALID_MODEL_TOOL_PROTOCOL"
+					audit.ErrorMessage = "模型混入内部调用标记，本次调用未执行"
+					if event.Message.ResponseMeta != nil && event.Message.ResponseMeta.FinishReason == "length" {
+						audit.ErrorCode = "MODEL_OUTPUT_TRUNCATED"
+						audit.ErrorMessage = "模型参数输出未完成，本次调用未执行"
+					}
+					audit.FinishedAt = &now
+				}
 				if err = tx.CreateAgentToolCall(&audit); err != nil {
 					return err
 				}
@@ -451,24 +497,38 @@ func (s *Service) recordAgentEvent(ctx context.Context, run types.AgentRun, even
 }
 
 func (s *Service) OpenConversationStream(parent context.Context, shop, conversation uint, in types.PersistentChatInput) (types.ChatStream, types.AgentRun, error) {
-	in.Message = strings.TrimSpace(in.Message)
-	if in.MaxTokens == 0 {
-		in.MaxTokens = 2048
+	limits, limitErr := inventory.LimitsFromEnv()
+	if limitErr != nil {
+		return nil, types.AgentRun{}, &types.BusinessError{Status: 503, Code: "AGENT_LIMITS_INVALID", Message: limitErr.Error()}
 	}
-	if in.ClientRequestID == "" || len(in.ClientRequestID) > 128 || strings.ContainsAny(in.ClientRequestID, "\r\n") || ((in.Message == "") == (in.RetryOfRunID == nil)) || utf8.RuneCountInString(in.Message) > 10000 || in.MaxTokens < 0 || in.MaxTokens > 4096 {
-		return nil, types.AgentRun{}, bad("请求编号、消息或重试编号无效；消息最多10000字，输出最多4096token")
+	recoveryMax := limits.RecoveryOutputTokens
+	in.Message = strings.TrimSpace(in.Message)
+	if in.MaxTokens > 0 {
+		recoveryMax = in.MaxTokens
+	}
+	outputTokens := in.MaxTokens
+	if outputTokens == 0 {
+		outputTokens = limits.OutputTokens
+	}
+	if in.ClientRequestID == "" || len(in.ClientRequestID) > 128 || strings.ContainsAny(in.ClientRequestID, "\r\n") || ((in.Message == "") == (in.RetryOfRunID == nil)) || utf8.RuneCountInString(in.Message) > 10000 || in.MaxTokens < 0 || in.MaxTokens > inventory.MaximumOutputTokens {
+		return nil, types.AgentRun{}, bad("请求编号、消息或重试编号无效；消息最多10000字，输出最多16384token")
 	}
 	if in.Temperature != nil && (*in.Temperature < 0 || *in.Temperature > 2) {
 		return nil, types.AgentRun{}, bad("temperature范围0至2")
 	}
+	normalizedContext, contextErr := s.normalizePageContext(parent, shop, in.Context)
+	if contextErr != nil {
+		return nil, types.AgentRun{}, contextErr
+	}
+	in.Context = normalizedContext
 	if err := s.validatePageContext(parent, shop, in.Context); err != nil {
 		return nil, types.AgentRun{}, err
 	}
-	run, replay, err := s.beginAgentRun(parent, shop, conversation, in)
+	run, replay, err := s.beginAgentRun(parent, shop, conversation, in, limits.Timeout)
 	if err != nil {
 		return nil, run, err
 	}
-	ctx, cancel := context.WithTimeout(context.WithValue(parent, activeAgentRunKey{}, run.ID), inventory.RunTimeout)
+	ctx, cancel := context.WithTimeout(context.WithValue(parent, activeAgentRunKey{}, run.ID), limits.Timeout)
 	packets := make(chan agentPacket)
 	stream := &inventoryStream{ctx: ctx, cancel: cancel, events: packets}
 	if !replay {
@@ -518,6 +578,10 @@ func (s *Service) OpenConversationStream(parent context.Context, shop, conversat
 				terminalError(run.ErrorCode, run.ErrorMessage)
 				return
 			}
+			if inventory.HasToolProtocol(run.PartialContent) {
+				terminalError("AGENT_TOOL_PROTOCOL_ERROR", "旧回复包含未执行的工具调用标记，不能确认保存成功；请重新生成或查看已有草稿")
+				return
+			}
 			_ = emitRaw(types.Map{"type": "replace", "text": run.PartialContent})
 			_ = emitRaw(types.Map{"type": "run_finished", "run_id": run.ID, "status": "completed"})
 			return
@@ -537,22 +601,18 @@ func (s *Service) OpenConversationStream(parent context.Context, shop, conversat
 				if errors.Is(ctx.Err(), context.DeadlineExceeded) {
 					status = "failed"
 					code = "AGENT_TIMEOUT"
-					message = "执行超过60秒"
+					message = fmt.Sprintf("执行超过本轮时限（%d秒）", int(limits.Timeout.Seconds()))
 				}
 			} else {
+				// Share the safe classifier with legacy chat; never discard an empty,
+				// truncated or provider-specific failure as a generic execution error.
 				var business *types.BusinessError
-				if errors.As(failure, &business) {
-					code = business.Code
-					message = business.Message
+				if errors.As(ChatError(failure), &business) {
+					code, message = business.Code, business.Message
 				}
-				var limit *inventory.LimitError
 				if errors.Is(failure, inventory.ErrContextBudget) {
 					code = "CONTEXT_BUDGET_EXCEEDED"
-					message = "本轮工具数据超过上下文预算，原始记录已保存，请缩小查询范围"
-				}
-				if errors.As(failure, &limit) {
-					code = "AGENT_LIMIT_REACHED"
-					message = "达到模型或工具调用上限"
+					message = "已自动整理历史和工具结果，但当前必要依据仍超过上下文预算；原始记录已保存，可按具体商品或来源分步调查"
 				}
 			}
 			finishCtx, stop := context.WithTimeout(context.Background(), 5*time.Second)
@@ -604,7 +664,7 @@ func (s *Service) OpenConversationStream(parent context.Context, shop, conversat
 			v := in.Context.InventorySignal
 			investigation = &inventory.Investigation{ProductID: v.ProductID, Kind: string(v.Kind), Threshold: *v.Threshold}
 		}
-		failure = inventory.Run(ctx, source.InventoryModel(), inventory.Request{Messages: messages, Page: in.Context.Module, Path: in.Context.Path, MaxTokens: in.MaxTokens, Temperature: in.Temperature, Investigation: investigation, ContextText: contextText, Trace: true, Streaming: true, InputBudget: s.contextBudget - toolDefinitionSize(s.conversationTools(shop, conversation)) - 4096}, s.conversationTools(shop, conversation), func(event inventory.Event) error {
+		failure = inventory.Run(ctx, source.InventoryModel(), inventory.Request{Messages: messages, Page: in.Context.Module, Path: in.Context.Path, MaxTokens: outputTokens, RecoveryMaxTokens: recoveryMax, Limits: limits, Temperature: in.Temperature, Investigation: investigation, OpportunityID: in.Context.SelectedOpportunityID, ContextText: contextText, Trace: true, Streaming: true, RunID: run.ID, InputBudget: s.contextBudget - toolDefinitionSize(s.conversationTools(shop, conversation)) - 4096}, s.conversationTools(shop, conversation), func(event inventory.Event) error {
 			if event.Type == "delta" {
 				partial += event.Text
 			}
