@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 
 	openai "github.com/cloudwego/eino-ext/components/model/openai"
 	"github.com/cloudwego/eino/components/model"
@@ -32,13 +33,48 @@ type providerModel struct{ model.BaseChatModel }
 
 func (m *providerModel) Generate(ctx context.Context, messages []*schema.Message, opts ...model.Option) (*schema.Message, error) {
 	message, err := m.BaseChatModel.Generate(ctx, messages, opts...)
+	return message, safeProviderError(err)
+}
+
+// Normalize stream-opening and receive-time HTTP errors just like Generate. Never
+// send provider diagnostic bodies or credentials to the conversation audit.
+func safeProviderError(err error) error {
+	var component *openai.APIError
+	if errors.As(err, &component) {
+		return &ProviderError{Status: component.HTTPStatusCode}
+	}
 	var api *provider.APIError
 	var request *provider.RequestError
 	if errors.As(err, &api) {
-		return nil, &ProviderError{Status: api.HTTPStatusCode}
+		return &ProviderError{Status: api.HTTPStatusCode}
 	}
 	if errors.As(err, &request) {
-		return nil, &ProviderError{Status: request.HTTPStatusCode}
+		return &ProviderError{Status: request.HTTPStatusCode}
 	}
-	return message, err
+	return err
+}
+func (m *providerModel) Stream(ctx context.Context, messages []*schema.Message, opts ...model.Option) (*schema.StreamReader[*schema.Message], error) {
+	stream, err := m.BaseChatModel.Stream(ctx, messages, opts...)
+	if err != nil {
+		return nil, safeProviderError(err)
+	}
+	reader, writer := schema.Pipe[*schema.Message](1)
+	go func() {
+		defer writer.Close()
+		defer stream.Close()
+		for {
+			message, err := stream.Recv()
+			if err == io.EOF {
+				return
+			}
+			if err != nil {
+				writer.Send(nil, safeProviderError(err))
+				return
+			}
+			if writer.Send(message, nil) {
+				return
+			}
+		}
+	}()
+	return reader, nil
 }

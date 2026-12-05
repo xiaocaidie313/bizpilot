@@ -77,7 +77,9 @@ func TestEinoExecutionLimits(t *testing.T) {
 				n := models.Add(1)
 				return calls(tc.callsPerRound, fmt.Sprint(n)), nil
 			}}
-			err := Run(context.Background(), chat, queryInput(), []Tool{stockTool(func(context.Context, json.RawMessage) (json.RawMessage, error) {
+			request := queryInput()
+			request.Limits = Limits{ModelRequests: 4, ToolCalls: 8}
+			err := Run(context.Background(), chat, request, []Tool{stockTool(func(context.Context, json.RawMessage) (json.RawMessage, error) {
 				queries.Add(1)
 				return json.RawMessage(`{}`), nil
 			})}, func(Event) error { return nil })
