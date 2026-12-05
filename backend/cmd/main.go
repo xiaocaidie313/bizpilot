@@ -11,6 +11,10 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"net"
+	"os"
+	"os/signal"
+	"syscall"
 
 	"github.com/joho/godotenv"
 )
@@ -28,6 +32,12 @@ func run() error {
 		log.Printf("加载 .env 文件失败: %v", err)
 	}
 	cfg := config.Load()
+	// Reserve the port before migrations, models or background workers run.
+	listener, err := net.Listen("tcp", cfg.HTTPAddr)
+	if err != nil {
+		return fmt.Errorf("HTTP 地址 %s 无法监听，请检查是否已启动另一个后端（go run 与 start-local.ps1 只能选择一个）: %w", cfg.HTTPAddr, err)
+	}
+	defer listener.Close()
 
 	database, err := db.NewDB(cfg.Database)
 	if err != nil {
@@ -46,7 +56,7 @@ func run() error {
 	if err := db.Seed(database); err != nil {
 		return fmt.Errorf("准备测试店铺失败: %w", err)
 	}
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
 	var chat types.ChatModel
 	if client, err := model.NewFromEnv(cfg.AgentEnvFile); err != nil {
@@ -55,14 +65,7 @@ func run() error {
 		chat = client
 	}
 	services := service.New(repo.New(database), chat)
-	go services.RunDataTasks(ctx)
-	go services.RunBusinessTasks(ctx)
-	go services.RunAgentMaintenance(ctx)
-	go services.RunRadarCollector(ctx)
-
 	router := http.NewRouter(services)
-	if err := router.Run(cfg.HTTPAddr); err != nil {
-		return fmt.Errorf("启动 HTTP 服务失败: %w", err)
-	}
-	return nil
+	log.Printf("HTTP 服务监听 %s", listener.Addr())
+	return serve(ctx, listener, router, services.RunDataTasks, services.RunBusinessTasks, services.RunAgentMaintenance, services.RunRadarCollector)
 }

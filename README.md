@@ -16,6 +16,10 @@
 - 数据库：现有本地容器 `bizpilot-integration-20261129`，端口 55439，库 `bizpilot_integration`；重复启动保留数据。
 - 日志及后端二进制：`.local-run/`。
 
+直接在 `backend/` 执行 `go run ./cmd` 时会读取 `backend/.env`，它必须与上述本地数据库一致：`DB_DRIVER=postgres`、`DB_HOST=127.0.0.1`、`DB_PORT=55439`、`DB_USER=postgres`、`DB_NAME=bizpilot_integration`、`DB_SSLMODE=disable`；该本地容器使用 trust，`DB_PASSWORD` 为空。Docker Desktop 和原容器必须已启动。使用本地 `HTTP_ADDR=127.0.0.1:8080`，避免 IPv4/IPv6 两套后端分别占用端口。不要与 `start-local.ps1` 启动的后端同时运行。
+
+若 `/health` 为200、`/shops/5` 为404而店铺列表只有默认测试店铺，先检查数据源；不要重建店铺或修改前端店铺编号来掩盖连接差异。启动脚本会检查前端配置的店铺能否从后端与前端代理读取。
+
 脚本每次从当前仓库重新编译后端，再替换自己管理的后端进程，避免继续使用旧二进制。遇到其他进程占用 8080 时会报告 PID；先核对进程归属再处理。已有 Vite 服务会检查业务及聊天代理，代理错误时应重启该前端。若 127.0.0.1:5173 上另有项目，请使用上面的 localhost 地址。
 
 默认聊天已改为服务端持久化会话：前端发送本轮问题、幂等请求标识与页面上下文，后端从 PostgreSQL 恢复完整消息和工具调用配对，使用 Eino ADK ChatModelAgent + Runner 执行并通过 SSE 流式返回文本及工具过程。刷新可恢复历史，支持切换、新建、分页、删除、取消和失败重试。每轮仍最多4次模型请求、8次工具调用、60秒。

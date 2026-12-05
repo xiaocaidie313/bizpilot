@@ -1,4 +1,4 @@
-[CmdletBinding()]
+﻿[CmdletBinding()]
 param(
     [ValidateRange(1, 65535)][int]$BackendPort = 8080,
     [ValidateRange(1, 65535)][int]$FrontendPort = 5173,
@@ -38,6 +38,12 @@ if (-not (Test-Path -LiteralPath $vite)) { throw 'Run npm install in frontend fi
 New-Item -ItemType Directory -Path $runtimeRoot -Force | Out-Null
 
 # Preserve the existing local integration data. No reset or database deletion.
+# Restore the engine before checking the existing data container.
+docker info --format '{{.ServerVersion}}' 2>$null | Out-Null
+if ($LASTEXITCODE -ne 0) {
+    docker desktop start --timeout 45
+    if ($LASTEXITCODE -ne 0) { throw 'Cannot start Docker Desktop. Start it and run this script again.' }
+}
 $existing = docker ps -a --filter "name=^/$databaseContainer$" --format '{{.Names}}'
 if ($LASTEXITCODE -ne 0) { throw 'Start Docker Desktop first.' }
 if ($existing -eq $databaseContainer) { docker start $databaseContainer | Out-Null }
@@ -89,8 +95,11 @@ foreach ($processId in @($listeners.OwningProcess | Select-Object -Unique)) {
     if ($process.Path -ne $backendBinary) {
         throw "Port $BackendPort is occupied by PID $processId ($($process.Path)). Stop the old BizPilot backend or choose -BackendPort."
     }
-    Stop-Process -InputObject $process
-    $process.WaitForExit()
+}
+# Validate all listeners before stopping any managed instance.
+foreach ($processId in @($listeners.OwningProcess | Select-Object -Unique)) {
+    $process = Get-Process -Id $processId -ErrorAction SilentlyContinue
+    if ($process) { Stop-Process -InputObject $process; $process.WaitForExit() }
 }
 Move-Item -LiteralPath $nextBinary -Destination $backendBinary -Force
 $backendProcess = Start-Process -FilePath $backendBinary -WorkingDirectory $backendRoot `
@@ -99,6 +108,21 @@ $backendProcess = Start-Process -FilePath $backendBinary -WorkingDirectory $back
     -RedirectStandardError (Join-Path $runtimeRoot 'backend.stderr.log')
 $backendProcess.Id | Set-Content -LiteralPath (Join-Path $runtimeRoot 'backend.pid')
 Wait-Ready "$backendBase/api/v1/shops"
+$backendProcess.Refresh()
+if ($backendProcess.HasExited) { throw 'The new backend exited; another listener may be answering health checks. Check backend.stderr.log.' }
+$selectedShop = 1
+if ($env:VITE_SHOP_ID -match '^[1-9][0-9]*$') { $selectedShop = [int]$env:VITE_SHOP_ID }
+else {
+    $frontendEnv = Join-Path $frontendRoot '.env.local'
+    if (Test-Path -LiteralPath $frontendEnv) {
+        foreach ($line in Get-Content -LiteralPath $frontendEnv) {
+            if ($line -match '^\s*VITE_SHOP_ID=([1-9][0-9]*)\s*$') { $selectedShop = [int]$Matches[1] }
+        }
+    }
+}
+if ((Get-Status "$backendBase/api/v1/shops/$selectedShop") -ne 200) {
+    throw "Backend is running but frontend shop #$selectedShop is unavailable. Check DB_DRIVER/DB_PORT/DB_NAME; health alone does not verify store data."
+}
 if ((Get-Status "$backendBase/api/v1/shops/1/chat/stream") -ne 405) {
     throw 'The backend does not expose the frontend POST chat endpoint.'
 }
@@ -116,6 +140,9 @@ if ((Get-Status "$frontendBase/api/v1/shops") -ne 200) {
     Wait-Ready "$frontendBase/api/v1/shops"
 }
 if ((Get-Status "$frontendBase/api/v1/shops/1/chat/stream") -ne 405) { throw 'Frontend proxy does not reach the current chat route.' }
+if ((Get-Status "$frontendBase/api/v1/shops/$selectedShop") -ne 200) {
+    throw "Frontend proxy cannot read shop #$selectedShop. Check the Vite proxy target and database configuration."
+}
 Write-Host "Frontend: $frontendBase"
 Write-Host "Backend:  $backendBase/api/v1"
 Write-Host "Agent:    $(Join-Path $projectRoot 'backend\agent\.env')"
