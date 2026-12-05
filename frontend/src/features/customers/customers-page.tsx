@@ -1,10 +1,13 @@
+import { RelatedPageNavigation } from '@/components/business/related-page-navigation'
+import { StatusBadge } from '@/components/business/status-badge'
+import { CustomerProfile } from './customer-profile'
 import { formStrings, useListParams } from '@/lib/business-helpers'
 import { useCallback, useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Plus, RefreshCw } from 'lucide-react'
 import { Link } from 'react-router'
 import { api } from '@/api/business'
-import { orderStatuses } from '@/api/types'
+
 import type { Customer } from '@/api/types'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -24,6 +27,8 @@ import { useApiMutation, useApiResource } from '@/hooks/use-api-resource'
 import { useConnectionStore } from '@/stores/connection-store'
 import { dateTime, money, number, percent, presetRange, rangeQuery } from '@/lib/format'
 
+const genderLabels: Record<string, string> = { female: '女性', male: '男性', other: '其他' }
+
 export function CustomersPage() {
   const shop = useConnectionStore((s) => s.shopId)
   const { params, page, pageSize, update } = useListParams()
@@ -37,9 +42,9 @@ export function CustomersPage() {
     useCallback((signal: AbortSignal) => api.customers(shop, query, signal), [shop, query]),
   )
   return (
-    <div className="page-content business-page">
-      <PageHeader title="客户洞察" description="管理本店客户，查看购买记录和客户偏好。">
-        <Button variant="outline" onClick={customers.reload}>
+    <div className="page-content business-page customer-insights-page">
+      <PageHeader title="客户洞察" description="了解客户年龄、性别、身份与穿搭偏好，辅助选品与日常经营。">
+        <Button variant="outline" onClick={() => useConnectionStore.getState().invalidate()}>
           <RefreshCw />
           刷新
         </Button>
@@ -48,11 +53,13 @@ export function CustomersPage() {
           新增客户
         </Button>
       </PageHeader>
+      <RelatedPageNavigation section="customers" />
       <div className="business-tabs">
+        <button type="button" aria-pressed={!params.get('view') || params.get('view') === 'profile'} onClick={() => update({ view: undefined })}>客户画像</button>
         <button
           type="button"
-          aria-pressed={params.get('view') !== 'analysis'}
-          onClick={() => update({ view: undefined })}
+          aria-pressed={params.get('view') === 'list'}
+          onClick={() => update({ view: 'list' })}
         >
           客户列表
         </button>
@@ -64,7 +71,9 @@ export function CustomersPage() {
           购买分析
         </button>
       </div>
-      {params.get('view') === 'analysis' ? (
+      {!params.get('view') || params.get('view') === 'profile' ? (
+        <CustomerProfile onCustomers={() => update({ view: 'list' })} />
+      ) : params.get('view') === 'analysis' ? (
         <CustomerAnalytics onDetail={setDetail} />
       ) : (
         <>
@@ -110,7 +119,9 @@ export function CustomersPage() {
                         ),
                       },
                       { key: 'phone', label: '手机号', render: (c) => c.phone || '—' },
-                      { key: 'email', label: '邮箱', render: (c) => c.email || '—' },
+                      { key: 'profile', label: '年龄 / 性别', render: (c) => `${c.age == null ? '年龄未知' : `${c.age} 岁`} · ${genderLabels[c.gender ?? ''] || '性别未知'}` },
+                      { key: 'identity', label: '身份', render: (c) => c.identity || '未填写' },
+                      { key: 'preferences', label: '穿搭偏好', render: (c) => c.preference_tags?.join('、') || '未填写' },
                       { key: 'address', label: '地址', render: (c) => c.address || '—' },
                       {
                         key: 'actions',
@@ -120,7 +131,7 @@ export function CustomersPage() {
                             <Button variant="ghost" onClick={() => setEditing(c)}>
                               编辑
                             </Button>
-                            <Button variant="ghost" onClick={() => setDetail(c.id)}>
+                            <Button variant="link" onClick={() => setDetail(c.id)}>
                               购买记录
                             </Button>
                             <ConfirmDelete
@@ -173,8 +184,13 @@ function CustomerForm({ customer, onDone }: { customer?: Customer; onDone: () =>
         phone: values.phone.trim() || null,
         email: values.email.trim() || null,
         address: values.address.trim(),
+        age: values.age.trim() ? Number(values.age) : null,
+        gender: values.gender,
+        identity: values.identity.trim(),
+        preference_tags: values.preference_tags.split(/[,，、;；\n]+/).map(v => v.trim()).filter(Boolean),
       }
       if (!body.name) throw new Error('请填写客户姓名。')
+      if (body.age !== null && (!Number.isInteger(body.age) || body.age < 0 || body.age > 120)) throw new Error('年龄须为 0～120 的整数。')
       const result = await mutation.run(() =>
         customer ? api.updateCustomer(shop, customer.id, body) : api.createCustomer(shop, body),
       )
@@ -203,6 +219,16 @@ function CustomerForm({ customer, onDone }: { customer?: Customer; onDone: () =>
         地址
         <Input name="address" defaultValue={customer?.address ?? ''} />
       </label>
+      <fieldset className="customer-profile-fields">
+        <legend>客户画像（选填）</legend>
+        <div className="form-grid">
+          <label>年龄<Input name="age" type="number" min="0" max="120" step="1" placeholder="未填写" defaultValue={customer?.age ?? ''} /></label>
+          <label>性别<select name="gender" defaultValue={customer?.gender ?? ''}><option value="">未知 / 未填写</option><option value="female">女性</option><option value="male">男性</option><option value="other">其他</option></select></label>
+        </div>
+        <label>身份<Input name="identity" maxLength={40} placeholder="如：学生、上班族、自由职业者" defaultValue={customer?.identity ?? ''} /></label>
+        <label>穿搭偏好<Input name="preference_tags" placeholder="如：日常通勤、简约、宽松舒适（用逗号分隔）" defaultValue={customer?.preference_tags?.join('，') ?? ''} /></label>
+        <p className="form-hint">仅填写客户已提供的资料。每个偏好最多 30 字，最多 12 项。</p>
+      </fieldset>
       <ErrorNotice error={validation || mutation.error} />
       <div className="form-actions">
         <SubmitButton pending={mutation.pending} />
@@ -231,6 +257,10 @@ function CustomerDetail({ id }: { id: number }) {
             <dd>{c.email || '—'}</dd>
             <dt>地址</dt>
             <dd>{c.address || '—'}</dd>
+            <dt>年龄</dt><dd>{c.age == null ? '未知' : `${c.age} 岁`}</dd>
+            <dt>性别</dt><dd>{genderLabels[c.gender ?? ''] || '未知'}</dd>
+            <dt>身份</dt><dd>{c.identity || '未填写'}</dd>
+            <dt>穿搭偏好</dt><dd>{c.preference_tags?.join('、') || '未填写'}</dd>
           </dl>
         )}
       </ResourceView>
@@ -292,8 +322,8 @@ function CustomerOrders({ id }: { id: number }) {
                   </Link>
                 ),
               },
-              { key: 'amount', label: '实付金额', render: (o) => money(o.total_price) },
-              { key: 'status', label: '状态', render: (o) => orderStatuses[o.status] || o.status },
+              { key: 'amount', label: '订单金额', render: (o) => money(o.total_price) },
+              { key: 'status', label: '状态', render: (o) => <StatusBadge domain="order" status={o.status} /> },
               { key: 'date', label: '创建时间', render: (o) => dateTime(o.created_at) },
             ]}
           />
